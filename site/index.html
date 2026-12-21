@@ -1,0 +1,70 @@
+<!DOCTYPE html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>기상마루 · GDPS 예보도</title><meta name="theme-color" content="#102e47"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon192.png"><link rel="apple-touch-icon" href="icon192.png">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#e9eef2;color:#183449;font:14px/1.45 system-ui,'Malgun Gothic',sans-serif}header{background:#102e47;color:white}header div,main{max-width:1140px;margin:auto}header div,nav,.line,.tools{display:flex;align-items:center;gap:8px}header div{padding:13px 15px;font-size:19px;font-weight:bold}header b{color:#63e3d1;font-size:14px}small{font-size:12px;font-weight:400;margin-left:auto}button,a,select{font:inherit;color:inherit;background:white;padding:8px 12px;border:1px solid #cedbe4;border-radius:6px;text-decoration:none;cursor:pointer;min-height:38px;font-weight:600}button:hover,a:hover{color:#006c78;border-color:#118488}nav{padding:12px 0;gap:4px}nav button{flex:1;white-space:nowrap}button.on{background:#066c77;color:white;border-color:#066c77}section{background:white;border:1px solid #cedbe4;border-radius:10px 10px 0 0;padding:12px}.line,.tools{flex-wrap:wrap}.tools{padding-top:10px;gap:5px}label{display:flex;align-items:center;gap:6px;font-size:13px}#period{font-size:13px;font-weight:600;color:#315a70;margin-right:auto}.line a{color:#006f75;margin-left:auto}#box{overflow:auto;background:#d6e0e6;text-align:center;max-height:calc(100dvh - 92px);overscroll-behavior:auto;position:relative;scrollbar-width:thin}#sheet{display:block;width:100%;margin:auto;cursor:zoom-in}#frame{display:none;position:relative;overflow:hidden;margin:auto;width:100%}#cut{display:block;position:absolute}#legend{width:100%;display:none}footer{padding:12px;color:#526b7b;font-size:12px}footer a{padding:0;border:none;background:none;text-decoration:underline}#error{color:#aa3300}body.big header,body.big nav,body.big .line,body.big footer{display:none}body.big main{max-width:none}body.big #box{max-height:calc(100dvh - 76px)}body.big .tools{padding:0}button:disabled{opacity:.4}#panel[hidden],#point[hidden]{display:none}#panel{display:flex;gap:4px}#panel button{padding:5px 9px}
+@media(max-width:700px){nav{padding:6px 3px;gap:3px}nav button{font-size:12px;padding:6px 2px}select,button,a{font-size:12px;padding:6px}section{padding:7px}header div{padding:10px;font-size:16px}small{font-size:10px}.tools{padding-top:6px}#period{flex-basis:100%;font-size:12px}.line{gap:4px}label{font-size:11px;gap:2px}#box{max-height:80dvh}.line a{margin:0 0 0 auto}#panel{width:100%}#slot{flex:1}body.big #box{max-height:calc(100dvh - 145px)}}
+</style>
+<header><div>기상마루 <b>GDPS 0.15°</b><small id="updated"></small></div></header>
+<main><nav><button>초단기 48h</button><button>단기 84h</button><button>장기 240h</button><button>3시간 강수</button></nav>
+<section><div class="line"><label id="point">지점<select id="city"></select></label><label>초기<select id="run"></select></label><a id="save" download>↓ PNG 저장</a></div>
+<div class="tools"><span id="period"></span><div id="panel" hidden><button id="all">전체 28장</button><button id="back" aria-label="이전 시간">◀</button><select id="slot" aria-label="3시간 구간"></select><button id="next" aria-label="다음 시간">▶</button><button id="play">재생</button></div>
+<button id="out" aria-label="축소">−</button><button id="fit">폭 맞춤</button><button id="in" aria-label="확대">＋</button><button id="full">크게 보기</button></div><div id="error" role="status"></div></section>
+<div id="box"><img id="sheet" alt="예보 원본 이미지"><div id="frame"><img id="cut" alt="선택 시간의 강수 예상도"></div></div>
+<footer>초기시각 UTC(Z) · 예보시각 한국시간(KST) · ECCC GDPS GRIB2 기반 개인 제작 자료<br><span id="desc"></span><br>자료 <a href="https://dd.weather.gc.ca/">Environment and Climate Change Canada</a> · 지도 Natural Earth · <a href="https://open.canada.ca/en/open-government-licence-canada">Open Government Licence – Canada</a></footer></main>
+<script>
+const $=id=>document.getElementById(id),tabs=[...document.querySelectorAll('nav button')],hours=[48,84,240,84]
+let list=[],mode=1,rec,scale=1,slot=-1,timer
+function kst(h){let r=rec.run;return new Date(Date.UTC(+r.slice(0,4),r.slice(4,6)-1,+r.slice(6,8),+r.slice(8)+9+h)).toISOString().slice(5,16).replace('T',' ').replace('-','/')}
+function reset(){clearInterval(timer);timer=null;$('play').textContent='재생'}
+function zoom(z){scale=Math.min(5,Math.max(1,z));$('sheet').style.width=$('frame').style.width=scale*100+'%';$('fit').textContent=scale==1?'폭 맞춤':Math.round(scale*100)+'%';if(scale==1)$('box').scrollTo(0,0)}
+function show(j){
+ slot=j<0?-1:j%28;let one=mode===3&&slot>=0
+ $('sheet').style.display=one?'none':'block';$('frame').style.display=one?'block':'none'
+ $('slot').value=slot;$('all').classList.toggle('on',!one)
+ let a=(mode===3?3:0)+(one?slot*3:0)
+ $('period').textContent=kst(a)+' – '+kst(a+(one?3:hours[mode]))+' KST'
+ if(one){
+  let x=6+(slot%4)*336-2,y=214+Math.floor(slot/4)*335-2
+  Object.assign($('frame').style,{aspectRatio:'324/313'})
+  Object.assign($('cut').style,{width:1340/324*100+'%',left:-x/324*100+'%',top:-y/313*100+'%'})
+ }
+}
+function render(){
+ reset();rec=list.find(q=>q.kind===mode&&q.run===$('run').value&&(mode===3||q.city===$('city').value))
+ if(!rec)return
+ $('sheet').alt=tabs[mode].textContent+' '+(rec.city||'한반도')+' '+rec.run+' UTC'
+ $('error').textContent='';$('sheet').src=$('cut').src=$('save').href=rec.file
+ $('save').download=rec.file.split('/').pop()
+ $('updated').textContent=rec.updated?'갱신 '+rec.updated+' KST':'보관 자료'
+ $('slot').replaceChildren(new Option('전체 구간','-1'),...Array.from({length:28},(_,i)=>new Option(kst(3+i*3)+' – '+kst(6+i*3).slice(-5),i)))
+ $('desc').textContent=['지상 1시간 · 상층 3시간 간격','3시간 간격 · 29개 시점','6시간 간격 · 41개 시점','3시간 누적강수량(mm) · 가로줄 눈 · 교차선 혼합 · 사선 어는 비·얼음싸라기 · 눈은 수분환산량'][mode]
+ zoom(1);show(-1)
+}
+function select(i,keep=false){
+ mode=i;tabs.forEach((b,n)=>{b.classList.toggle('on',n===i);b.setAttribute('aria-pressed',n===i)})
+ $('point').hidden=i===3;$('panel').hidden=i!==3
+ let rows=list.filter(q=>q.kind===i),old=$('run').value,city=$('city').value
+ $('city').replaceChildren(...[...new Set(rows.map(q=>q.city))].map(n=>new Option(n,n)))
+ if(rows.some(q=>q.city===city))$('city').value=city
+ let runs=rows.filter(q=>i===3||q.city===$('city').value).map(q=>q.run).sort().reverse()
+ $('run').replaceChildren(...runs.map(r=>new Option(r.slice(0,4)+'.'+r.slice(4,6)+'.'+r.slice(6,8)+' '+r.slice(8)+'Z',r)))
+ if(keep&&runs.includes(old))$('run').value=old
+ render()
+}
+tabs.forEach((b,i)=>b.onclick=()=>select(i,true))
+$('city').onchange=()=>select(mode,true);$('run').onchange=render
+$('in').onclick=()=>zoom(scale+.5);$('out').onclick=()=>zoom(scale-.5);$('fit').onclick=()=>zoom(1)
+$('sheet').onclick=e=>{let x=e.offsetX/scale,y=e.offsetY/scale;zoom(scale>1?1:2.5);if(scale>1)$('box').scrollTo(x*scale-$('box').clientWidth/2,y*scale-$('box').clientHeight/2)}
+$('full').onclick=()=>{$('full').textContent=document.body.classList.toggle('big')?'돌아가기':'크게 보기';window.scrollTo(0,0)}
+$('slot').onchange=e=>{reset();show(+e.target.value)}
+$('back').onclick=()=>{reset();show(slot<1?27:slot-1)}
+$('next').onclick=()=>{reset();show(slot+1)}
+$('all').onclick=()=>{reset();zoom(1);show(-1)}
+$('play').onclick=()=>{if(timer)return reset();zoom(1);if(slot<0)show(0);$('play').textContent='정지';timer=setInterval(()=>show(slot+1),1150)}
+$('sheet').onerror=()=>$('error').textContent='이미지 수신 실패 · 새로고침해 주세요.'
+async function start(){
+ list=await (await fetch('images.json',{cache:'no-store'})).json()
+ tabs.forEach((b,i)=>b.disabled=!list.some(q=>q.kind===i));select(list.some(q=>q.kind==1)?1:list[0].kind)
+}
+start().catch(()=>$('error').textContent='예보 이미지 목록을 불러올 수 없습니다.')
+if(location.protocol!=='file:'&&'serviceWorker'in navigator)navigator.serviceWorker.register('sw.js')
+</script></html>

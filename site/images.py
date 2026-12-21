@@ -1,0 +1,125 @@
+"""Operational server-side GDPS chart generation. Run at repository root."""
+import datetime as dt,sys,json,os,concurrent.futures as cf,time,subprocess,re
+from pathlib import Path
+import numpy as np,eccodes as ec
+from PIL import Image
+root=Path(__file__).resolve().parent
+site=root/'site'
+if not site.is_dir():site=root
+cache=Path('.charts');cache.mkdir(exist_ok=True)
+now=dt.datetime.now(dt.timezone.utc)
+t=now-dt.timedelta(hours=5,minutes=30)
+run=sys.argv[1] if len(sys.argv)>1 else t.replace(hour=t.hour//12*12).strftime('%Y%m%d%H')
+assert re.fullmatch(r'\d{8}(00|12)',run)
+stations=[('계룡 엄사','Gyeryong',36.3,127.21),('서울','Seoul',37.57,126.97),('부산','Busan',35.18,129.07)]
+levels=[250,300,400,500,600,700,800,850,925,950,1000]
+surface='AirTemp_AGL-2m DewPoint_AGL-2m Pressure_Sfc Pressure_MSL WindU_AGL-10m WindV_AGL-10m WindGust_AGL-10m'.split()
+upper=[f'{k}_IsbL-{p:04}' for p in levels for k in ['AirTemp','WindU','WindV','DewPointDepression']]
+maps=['Pressure_MSL']+[k+'-Accum3h_Sfc' for k in ['Precip','Snow','Rain','IcePellets','FreezingRain']]
+def fields(h):
+ ks=set()
+ if h<=48:
+  ks.update(surface+['TotalCloudCover_Sfc','RelativeHumidity_AGL-2m','PlanetaryBoundaryLayerHeight_Sfc','SnowDepth_Sfc'])
+  if h:ks.update(k+'-Accum1h_Sfc' for k in ['Precip','Snow','Rain','IcePellets','FreezingRain'])
+ if h%6==0 or h<=84 and h%3==0:
+  ks.update(surface+upper)
+  if h:
+   ks.add('ConvectivePrecip-Accum_Sfc')
+   for n in (3,6):
+    if (n==3 and h<=84) or (n==6 and h%6==0):ks.update(f'{v}-Accum{n}h_Sfc' for v in ('Precip','Snow'))
+ if 6<=h<=87 and h%3==0:ks.update(maps)
+ return sorted(ks)
+def fetch(task):
+ h,k=task
+ nm=f'{run[:8]}T{run[8:]}Z_MSC_GDPS_{k}_LatLon0.15_PT{h:03}H.grib2'
+ dst=cache/nm
+ if dst.exists():return dst
+ for attempt in range(4):
+  old=now.strftime('%Y%m%d')!=run[:8]
+  base=['https://dd.weather.gc.ca/today',f'https://hpfx.collab.science.gc.ca/{run[:8]}/WXO-DD'][(attempt+int(old))%2]
+  url=f'{base}/model_gdps/15km/{run[8:]}/{h:03}/{nm}'
+  tmp=dst.with_suffix('.part')
+  if not subprocess.run(['curl','-fsSL','--max-time','100',url,'-o',str(tmp)]).returncode:
+   with tmp.open('rb') as f:
+    if f.read(4)==b'GRIB':
+     f.seek(-4,2)
+     if f.read()==b'7777':tmp.replace(dst);return dst
+  if attempt<3:time.sleep([1,20,60][attempt])
+ raise RuntimeError(nm)
+def decode(task,path):
+ h,k=task
+ with path.open('rb') as f:
+  g=ec.codes_grib_new_from_file(f)
+  try:
+   def get(key):return ec.codes_get(g,key)
+   assert [get(z) for z in 'dataDate dataTime endStep Ni Nj scanningMode latitudeOfFirstGridPointInDegrees longitudeOfFirstGridPointInDegrees iDirectionIncrementInDegrees jDirectionIncrementInDegrees'.split()]==[int(run[:8]),int(run[8:])*100,h,2400,1201,64,-90,0,.15,.15],path
+   step=get('startStep')
+   if 'Accum' in k:
+    assert get('stepType')=='accum'
+    assert step==(0 if k.startswith('Convective') else h-int(k.split('Accum')[1][0]))
+    assert get('parameterCategory')==1 and get('parameterNumber')=={'Precip':8,'Rain':65,'Snow':66,'FreezingRain':67,'IcePellets':68,'ConvectivePrecip':10}[k.split('-')[0]]
+   if k.startswith('Pressure_'):assert get('units')=='Pa'
+   if k.startswith(('AirTemp_','DewPoint_')):assert get('units')=='K'
+   if k.startswith(('WindU_','WindV_','WindGust_')):assert get('units')=='m s**-1'
+   arr=ec.codes_get_values(g).reshape(1201,2400)
+   vals=[float(arr[round((lat+90)/.15),round(lon/.15)]) for _,_,lat,lon in stations]
+   assert all(np.isfinite(v) and v!=get('missingValue') for v in vals)
+   if k in maps and h%3==0 and 6<=h<=87:
+    a=arr[790:940,730:950].copy()
+    assert np.isfinite(a).all() and a.min()>=0 and a.max()<(120000 if k=='Pressure_MSL' else 1000)
+    np.save(cache/f'{run}-{h}-{k}.npy',a)
+   return vals,step
+  finally:ec.codes_release(g)
+def collect():
+ db=cache/(run+'.json')
+ d=json.loads(db.read_text()) if db.exists() else {}
+ for h in range(241):
+  tasks=[(h,k) for k in fields(h) if k not in d.setdefault(str(h),{})]
+  if not tasks:continue
+  with cf.ThreadPoolExecutor(6) as pool:
+   for task,path in zip(tasks,pool.map(fetch,tasks)):
+    d[str(h)][task[1]]=decode(task,path)
+    path.unlink()
+  temp=db.with_suffix('.tmp');temp.write_text(json.dumps(d));temp.replace(db)
+  print(run,h,flush=True)
+ return d
+def draw(d):
+ out=cache/run;out.mkdir(exist_ok=True)
+ for name,cat in [('coastline','physical'),('admin_0_boundary_lines_land','cultural'),('admin_1_states_provinces_lines','cultural')]:
+  p=cache/(name+'.zip')
+  if not p.exists():subprocess.run(['curl','-fsSL','--retry','3',f'https://naturalearth.s3.amazonaws.com/10m_{cat}/ne_10m_{name}.zip','-o',str(p)],check=True)
+ np.savez(cache/'korea.npz',**{k.split('_')[0].split('-')[0]:np.stack([np.load(cache/f'{run}-{h}-{k}.npy') for h in range(6,88,3)]) for k in maps})
+ subprocess.run([sys.executable,root/'plot3.py',cache,run,out/'Korea-3.png'],check=True)
+ for i,(name,en,lat,lon) in enumerate(stations):
+  src=cache/(en+'.json')
+  src.write_text(json.dumps({h:{k:[v[i],s] for k,(v,s) in row.items()} for h,row in d.items()}))
+  for kind in range(3):
+   subprocess.run([sys.executable,root/f'plot{kind}.py',src,run,out/f'{en}-{kind}.png',name,en,str(lat),str(lon),str(round(lat/.15)*.15),str(round(lon/.15)*.15)],check=True)
+ for p in out.glob('*.png'):
+  with Image.open(p) as im:im.verify()
+ assert len(list(out.glob('*.png')))==10
+ (out/'ready').write_text(dt.datetime.now(dt.timezone(dt.timedelta(hours=9))).strftime('%m/%d %H:%M'))
+def publish():
+ import shutil
+ dist=Path('public');dist.mkdir(exist_ok=True)
+ for n in ['index.html','manifest.webmanifest','icon192.png','icon512.png','sw.js']:shutil.copyfile(site/n,dist/n)
+ rows=json.loads((site/'images.json').read_text())
+ for row in rows:shutil.copyfile(site/row['file'],dist/row['file'])
+ dirs=sorted([p for p in cache.iterdir() if p.is_dir() and (p/'ready').exists()],reverse=True)
+ for folder in dirs[:4]:
+  for p in sorted(folder.glob('*.png'),key=lambda p:(not p.name.startswith('Gyeryong'),p.name)):
+   en,kind=p.stem.split('-');city=next((s[0] for s in stations if s[1]==en),'')
+   name=folder.name+'-'+p.name
+   shutil.copyfile(p,dist/name)
+   rows.append(dict(run=folder.name,city=city,kind=int(kind),file=name,updated=(folder/'ready').read_text()))
+ (dist/'images.json').write_text(json.dumps(rows,ensure_ascii=False),encoding='utf8')
+ for p in dirs[4:]:
+  if re.fullmatch(r'\d{10}',p.name):
+   for file in p.glob('*.png'):file.unlink()
+   (p/'ready').unlink()
+ for p in cache.glob('*.npy'):p.unlink()
+ for p in cache.glob('*.json'):p.unlink()
+if __name__=='__main__':
+ if not (cache/run/'ready').exists():draw(collect())
+ publish()
+

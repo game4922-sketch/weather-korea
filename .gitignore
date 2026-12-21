@@ -1,0 +1,8 @@
+__pycache__/
+.cache/
+site/data/
+*.grib2
+*.html
+!site/index.html
+tail.txt
+*.zip

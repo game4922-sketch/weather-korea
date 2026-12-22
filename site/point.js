@@ -6,7 +6,7 @@ let kind=1,places,selected='계룡',cacheKey='',fields,levels,serial=0,loaded=fa
 const hours=[...Array.from({length:29},(_,i)=>i*3),...Array.from({length:26},(_,i)=>90+i*6)]
 const stamp=h=>{let r=run.value;return new Date(Date.UTC(+r.slice(0,4),r.slice(4,6)-1,+r.slice(6,8),+r.slice(8)+9+h)).toISOString().slice(5,16).replace('-','/').replace('T',' ')}
 async function get(url,bin=false){let res=await fetch(url,{cache:'no-store'});if(!res.ok)throw Error(url);return bin?res.arrayBuffer():res.json()}
-function clear(){serial++;valid=false;$('pointSave').disabled=true;$('chartwrap').hidden=true;msg.textContent=''}
+function clear(){stopSound();$('soundbar').hidden=true;serial++;valid=false;$('pointSave').disabled=true;$('chartwrap').hidden=true;msg.textContent=''}
 function choose(row){[selected,lat.value,lon.value]=row;search.value=selected;$('matches').replaceChildren();choices=[];generate()}
 async function find(){
  let q=search.value.trim().replace(/\s/g,'');clear();selected='';choices=[];$('matches').replaceChildren()
@@ -23,7 +23,7 @@ async function find(){
 search.oninput=find
 lat.oninput=lon.oninput=()=>{search.value=selected='';choices=[];$('matches').replaceChildren();clear()}
 $('location').onsubmit=e=>{e.preventDefault();if(search.value.trim()!==selected){if(choices.length===1||choices[0]?.[0]===search.value.trim()||choices[0]?.[0].replace(/특별자치시$|광역시$|특별시$/,'')===search.value.trim()||choices.filter(r=>r[0].split(' ').pop().startsWith(search.value.trim())).length===1&&choices[0][0].split(' ').pop().startsWith(search.value.trim()))choose(choices[0]);else msg.textContent='검색 목록에서 지역을 선택하세요.'}else generate()}
-function setTime(){let old=lead.value;lead.replaceChildren(...hours.map(h=>new Option(stamp(h)+' KST  (+'+h+'h)',h)));lead.value=old||'0'}
+function setTime(){let old=lead.value;lead.replaceChildren(...hours.map(h=>new Option(stamp(h)+' KST  (+'+h+'h)',h)));lead.value=old||'0';soundBar.setup(hours.map(stamp),lead.selectedIndex)}
 async function generate(){
  clear()
  if(!run.value||!$('location').reportValidity())return
@@ -45,7 +45,7 @@ async function generate(){
  draw()
  }catch(e){if(id===serial)msg.textContent='자료를 표시할 수 없습니다. 초기시각을 확인하고 다시 생성하세요.'}
 }
-function pick(k){kind=k;if(k!==3)range=k
+function pick(k){stopSound();$('soundbar').hidden=k!==3||!valid;kind=k;if(k!==3)range=k
  $('ranges').hidden=k===3
  $('chartwrap').scrollTo(0,0);canvas.style.width='100%'
  buttons.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===k)))
@@ -56,8 +56,17 @@ function updateStamp(){
  $('updated').textContent=t?'갱신 '+t+' KST':'초기 '+run.selectedOptions[0].textContent
 }
 run.onchange=()=>{updateStamp();setTime();generate()}
-lead.onchange=()=>{if(valid)draw();else generate()}
-for(let [name,delta] of [['earlier',-1],['later',1]])$(name).onclick=()=>{lead.selectedIndex=(lead.selectedIndex+delta+hours.length)%hours.length;lead.onchange()}
+let soundTimer
+function stopSound(){clearInterval(soundTimer);soundTimer=null;soundBar.playing(false)}
+function moveSound(i){lead.selectedIndex=i;soundBar.set(i);if(valid)draw();else generate()}
+const soundBar=timebar('soundbar',moveSound,()=>{
+ if(soundTimer||!valid)return
+ soundBar.playing(true)
+ const step=()=>moveSound((lead.selectedIndex+1)%hours.length)
+ soundTimer=setInterval(step,1350);step()
+},stopSound)
+document.addEventListener('stopSound',stopSound)
+lead.onchange=()=>{stopSound();moveSound(lead.selectedIndex)}
 let range=1,request=0
 async function openPoint(tab){
  const token=++request
@@ -116,7 +125,7 @@ function draw(){
  canvas.width=w*2;canvas.height=height*2;c.scale(2,2);rect(0,0,w,height,'white')
  if(kind===3)skew(h);else meteogram(step,end,w)
  msg.textContent=loc+' · '+when+(kind===3?' · 진단값은 등압면 기반 추정 · — 미산출':kind?' · MUCAPE는 등압면 기반 추정':'')
- valid=true;$('chartwrap').hidden=$('finder').hidden;$('pointSave').disabled=false
+ valid=true;$('soundbar').hidden=kind!==3;$('chartwrap').hidden=$('finder').hidden;$('pointSave').disabled=false
 }
 const es=t=>6.112*Math.exp(17.67*t/(t+243.5)),mix=(p,d)=>.622*es(d)/(p-es(d))
 const inv=e=>243.5*Math.log(e/6.112)/(17.67-Math.log(e/6.112))

@@ -42,8 +42,6 @@ header div{flex-wrap:wrap;gap:3px 12px}header b{font-size:inherit}header small{w
 @media(max-width:700px){header small{width:100%;color:#c4dce7;font-size:11px}nav button,.types button{min-height:42px;font-size:clamp(11px,3.3vw,14px)}#finder .types{gap:1px}#finder label{min-width:0}#finder .line{gap:6px}#make{padding-inline:12px}#cycles{font-size:12px}#finder{border-radius:0}}
 
 nav [data-map="5"]{flex:1.65}
-#timeline{display:flex;gap:12px;align-items:center;margin-top:9px;color:#155667;font-size:13px;font-weight:600}
-#timeline[hidden]{display:none}#scrub{flex:1;min-width:0;accent-color:#066c77;cursor:pointer}
 body.east #panel{flex:1;min-width:0}body.east #slot{min-width:0;flex:1;text-align:center}
 body.east #play{background:#066c77;color:white;min-width:52px}
 body.east #box{background:white}
@@ -53,9 +51,24 @@ body.east #box{background:white}
  body.east #panel{flex-basis:100%}body.east #slot{padding-inline:1px}
  body.east #period{font-size:13px}
 }
+
+.timebar{display:flex;gap:12px;align-items:end;margin:8px 0 2px;font-variant-numeric:tabular-nums}
+.timebar[hidden]{display:none}
+.rail{flex:1;min-width:0;height:58px;position:relative;cursor:ew-resize;touch-action:none;user-select:none;outline-offset:3px}
+.ticks{position:absolute;inset:21px 0 3px;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:#b9c6cb;gap:1px;padding:1px}
+.ticks i{background:linear-gradient(#e5eaed 48%,#bbc6ca 48% 52%,#e5eaed 52%)}
+.ticks i.day{background:linear-gradient(#cbd6dc 48%,#abb9c1 48% 52%,#cbd6dc 52%)}
+.ticks i.hit{background:linear-gradient(#94dda8 48%,#fff 48% 52%,#ffc21c 52%)}
+.rail output{position:absolute;top:0;transform:translateX(-50%);background:#fff5b6;color:#263a41;font:bold 12px/18px Arial,sans-serif;width:58px;text-align:center;border-radius:3px}
+.deck{display:flex;gap:1px;background:#233a49;padding:2px;border-radius:5px;margin-bottom:2px}
+.deck button{background:#344e60;color:#ffc459;font:700 15px Arial,sans-serif;border:0;min-height:34px;min-width:34px;padding:0;border-radius:2px;touch-action:manipulation}
+.deck button:first-child{color:#66e5ea}.deck button:nth-child(2){color:#fff}
+.deck button:hover,.deck button:active,.deck button[aria-pressed=true]{background:#006b76;color:white}
+#panel{flex:1;min-width:0}#slot{flex:1;min-width:0;text-align:center}
+@media(max-width:760px){.timebar{display:block}.deck{margin:4px 0 0}.deck button{flex:1;min-height:38px;font-size:17px}#panel{flex-basis:100%}.tools{padding-top:5px}#period{flex-basis:100%}}
 </style>
 <header><div><span>ECCC GDPS<b>(캐나다 기상모델)</b></span><small id="updated"></small></div></header>
-<main><nav aria-label="예보 자료"><button data-map="3" disabled>3시간강수</button><button id="series">시계열도</button><button data-map="4" disabled>WINTEM</button><button id="skew">단열선도</button><button data-map="5" disabled>해면기압·누적강수량</button></nav>
+<main><nav aria-label="예보 자료"><button data-map="5" disabled>해면기압·누적강수량</button><button data-map="3" disabled>3시간강수</button><button id="series">시계열도</button><button data-map="4" disabled>WINTEM</button><button id="skew">단열선도</button></nav>
 
 <section id="finder" hidden>
 <div class="types" id="ranges"><button>초단기(48시간)</button><button>단기(84시간)</button><button>중기(240시간)</button></div>
@@ -67,26 +80,71 @@ body.east #box{background:white}
 </form>
 
 <div class="line"><label>초기<select id="cycles"></select></label><button id="pointSave" disabled>↓ PNG 저장</button></div>
-<div class="line" id="soundingTime" hidden><button id="earlier" aria-label="이전 단열선도">◀</button><select id="lead" aria-label="단열선도 유효시각"></select><button id="later" aria-label="다음 단열선도">▶</button></div>
-<div id="msg" role="status"></div>
+<div class="line" id="soundingTime" hidden><select id="lead" aria-label="단열선도 유효시각"></select></div>
+<div id="soundbar" class="timebar" hidden></div><div id="msg" role="status"></div>
 </section><div id="chartwrap" hidden><canvas id="chart" aria-label="지점 예보도"></canvas></div><div id="placeInfo"><p>가장 가까운 0.15° 격자 · 그림을 누르면 확대됩니다. 지명 좌표는 대표 위치이며 시군구 등은 하위 지역 중심점의 평균을 사용할 수 있습니다.</p>
 <p>지명 출처 · 행정안전부 법정동, 국토지리정보원 브이월드(공공누리 제1유형) · <a style="padding:0;border:0;text-decoration:underline" href="https://github.com/swuhalee/korea-regions-with-coords">swuhalee 좌표 자료</a> 가공</p>
 </div>
 <section><div class="line"><label id="point">지점<select id="city"></select></label><label>초기<select id="run"></select></label><a id="save" download>↓ PNG 저장</a></div>
-<div class="tools"><span id="period"></span><div id="panel" hidden><button id="all">전체 28장</button><button id="back" aria-label="이전 시간">◀</button><select id="slot" aria-label="3시간 구간"></select><button id="next" aria-label="다음 시간">▶</button><button id="play">재생</button></div>
-<button id="out" aria-label="축소">−</button><button id="fit">폭 맞춤</button><button id="in" aria-label="확대">＋</button><button id="full">크게 보기</button></div><div id="timeline" hidden><span>+3h</span><input type="range" id="scrub" min="3" max="240" step="3" value="3" aria-label="동아시아 예측시간"><span>+240h</span></div><div id="error"  role="status"></div></section>
+<div class="tools"><span id="period"></span><div id="panel" hidden><button id="all">전체 28장</button><select id="slot" aria-label="3시간 구간"></select></div>
+<button id="out" aria-label="축소">−</button><button id="fit">폭 맞춤</button><button id="in" aria-label="확대">＋</button><button id="full">크게 보기</button></div><div id="timeline" class="timebar"></div><div id="error"  role="status"></div></section>
 <div id="box"><img id="sheet" alt="예보 원본 이미지"><div id="frame"><img id="cut" alt="선택 시간의 강수 예상도"></div></div>
 <footer>초기시각 UTC(Z) · 예보시각 한국시간(KST) · ECCC GDPS GRIB2 기반 개인 제작 자료<br><span id="desc"></span><br>자료 <a href="https://dd.weather.gc.ca/">Environment and Climate Change Canada</a> · 지도 Natural Earth · <a href="https://open.canada.ca/en/open-government-licence-canada">Open Government Licence – Canada</a></footer></main>
 <script>
 const $=id=>document.getElementById(id),tabs=[...document.querySelectorAll('nav button')],hours=[48,84,240,84]
 let list=[],mode=3,rec,scale=1,slot=-1,timer
 function kst(h){let r=rec.run;return new Date(Date.UTC(+r.slice(0,4),r.slice(4,6)-1,+r.slice(6,8),+r.slice(8)+9+h)).toISOString().slice(5,16).replace('T',' ').replace('-','/')}
-function reset(){clearInterval(timer);timer=null;$('play').textContent='재생'}
+function reset(){halt()}
+function timebar(id,move,start,stop){
+ const root=$(id)
+ root.innerHTML='<div class="rail" role="slider" tabindex="0" aria-label="예보시각 이동" aria-valuemin="1"><output></output><div class="ticks"></div></div><div class="deck"></div>'
+ const rail=root.firstChild,out=rail.firstChild,ticks=rail.lastChild,deck=root.lastChild
+ let values=[],pos=-1
+ function set(i){
+  ticks.children[pos]?.classList.remove('hit')
+  pos=i
+  ticks.children[i]?.classList.add('hit')
+  out.textContent=i<0?'전체':values[i].slice(3,5)+'.'+values[i].slice(6,8)+'시'
+  out.style.left='clamp(29px,'+100*(Math.max(i,0)+.5)/values.length+'%,100% - 29px)'
+  rail.setAttribute('aria-valuenow',Math.max(i,0)+1)
+  rail.setAttribute('aria-valuetext',values[i]?values[i]+' KST':'전체')
+ }
+ function setup(times,i){
+  values=times
+  ticks.replaceChildren(...times.map(v=>{let el=document.createElement('i');if(v.endsWith('00:00'))el.className='day';return el}))
+  rail.setAttribute('aria-valuemax',times.length)
+  set(i)
+ }
+ function go(n){stop();if(values.length)move((n+values.length)%values.length)}
+ const ops=[['▶','재생',start],['■','정지',stop],['|◀','처음 시간',()=>go(0)],['◀◀','이전 시간',()=>go(pos<0?-1:pos-1)],['▶▶','다음 시간',()=>go(pos+1)],['▶|','마지막 시간',()=>go(-1)]]
+ for(const [icon,name,fn] of ops){
+  let b=document.createElement('button');b.type='button';b.title=name;b.setAttribute('aria-label',name);b.textContent=icon;b.onclick=fn;deck.append(b)
+ }
+ function drag(e){
+  const r=rail.getBoundingClientRect()
+  const n=Math.min(values.length-1,Math.max(0,Math.floor(values.length*(e.clientX-r.left)/r.width)))
+  if(n!==pos)go(n)
+ }
+ rail.onpointerdown=e=>{stop();rail.setPointerCapture(e.pointerId);drag(e)}
+ rail.onpointermove=e=>{if(rail.hasPointerCapture(e.pointerId))drag(e)}
+ rail.onkeydown=e=>{
+  const n={Home:0,End:-1,ArrowLeft:Math.max(0,pos-1),ArrowRight:Math.min(values.length-1,pos+1)}[e.key]
+  if(n!==undefined){e.preventDefault();go(n)}
+ }
+ return {set,setup,playing:on=>deck.firstChild.setAttribute('aria-pressed',String(on))}
+}
+const mapBar=timebar('timeline',n=>mode===3?show(n):showFrame(n),()=>{
+ if(playing)return
+ playing=true;mapBar.playing(true)
+ if(mode>=4)return showFrame(frameIndex+1)
+ zoom(1);show(slot+1);timer=setInterval(()=>show(slot+1),1150)
+},halt)
+
 function zoom(z){document.body.classList.toggle("zoomed",z>1);scale=Math.min(5,Math.max(1,z));$('sheet').style.width=$('frame').style.width=scale*100+'%';$('fit').textContent=scale==1?'폭 맞춤':Math.round(scale*100)+'%';if(scale==1)$('box').scrollTo(0,0)}
 function show(j){
  slot=j<0?-1:j%28;let one=mode===3&&slot>=0
  $('sheet').style.display=one?'none':'block';$('frame').style.display=one?'block':'none'
- $('slot').value=slot;$('all').classList.toggle('on',!one)
+ mapBar.set(slot);$('slot').value=slot;$('all').classList.toggle('on',!one)
  let a=(mode===3?3:0)+(one?slot*3:0)
  $('period').textContent=kst(a)+' – '+kst(a+(one?3:hours[mode]))+' KST'
  if(one){
@@ -97,14 +155,14 @@ function show(j){
 }
 let nextMap,seq=0,frameIndex=0,frames=[],playing=false
 function halt(){
- playing=false;clearTimeout(timer);timer=null;$('play').textContent='재생'
+ playing=false;clearTimeout(timer);timer=null;mapBar.playing(false)
 }
 async function showFrame(i){
  const id=++seq
  frameIndex=(i+frames.length)%frames.length
  const row=frames[frameIndex],img=new Image()
- $('slot').value=frameIndex;$('error').textContent='불러오는 중…'
- if(mode!==5||!playing)$('sheet').style.visibility='hidden';$('save').removeAttribute('href')
+ mapBar.set(frameIndex);$('slot').value=frameIndex;$('error').textContent='불러오는 중…'
+ if(!playing)$('sheet').style.visibility='hidden';$('save').removeAttribute('href')
  img.src=row.file
  try{await img.decode()}catch{
   if(id===seq){$('sheet').style.visibility='hidden';halt();$('error').textContent='수신 실패 · 다시 시각을 선택해 주세요.'}
@@ -115,7 +173,7 @@ async function showFrame(i){
  $('sheet').src=$('save').href=row.file;$('save').download=row.file
  $('sheet').style.visibility='visible'
  if(mode===5){
-  $('scrub').value=row.h
+
   $('period').textContent=kst(row.h-3)+' – '+kst(row.h)+' KST  (+'+row.h+'h)'
   $('sheet').alt='동아시아 해면기압 및 3시간 누적강수량 '+$('period').textContent
   nextMap=new Image();nextMap.src=frames[(frameIndex+1)%frames.length].file
@@ -132,7 +190,7 @@ function render(){
  $('sheet').style.visibility='visible'
  document.body.classList.toggle('wt',mode===4)
  document.body.classList.toggle('east',mode===5)
- $('timeline').hidden=mode!==5
+
  $('slot').setAttribute('aria-label',mode===5?'동아시아 예측시간 선택':mode===4?'WINTEM 예측시간':'3시간 구간')
  $('all').hidden=mode>=4
  if(mode>=4){
@@ -142,6 +200,7 @@ function render(){
   $('updated').textContent='초기 '+rec.run.slice(4,6)+'/'+rec.run.slice(6,8)+' '+rec.run.slice(8)+'Z'
   $('desc').textContent=mode===5?'동아시아 · 등압선은 구간 종료 시각의 해면기압(hPa), 색상은 직전 3시간 누적강수량(mm)입니다.':'위 700 · 500 · 300 / 아래 1000 · 925 · 850 hPa ｜ 지도를 눌러 확대 ｜ 등온선 1℃ · 황색 습수 0~4℃'
   $('slot').replaceChildren(...frames.map((q,i)=>new Option(kst(q.h)+' (+'+q.h+'h)',i)))
+  mapBar.setup(frames.map(q=>kst(q.h)),0)
   return showFrame(Math.max(0,frames.findIndex(q=>q.h===prev)))
  }
 
@@ -153,6 +212,7 @@ function render(){
  $('updated').textContent=rec.updated?'갱신 '+rec.updated+' KST':'보관 자료'
  $('slot').replaceChildren(new Option('전체 구간','-1'),...Array.from({length:28},(_,i)=>new Option(kst(3+i*3)+' – '+kst(6+i*3).slice(-5),i)))
  $('desc').textContent=['지상 1시간 · 상층 3시간 간격','3시간 간격 · 29개 시점','6시간 간격 · 41개 시점','3시간 누적강수량(mm) · 가로줄 눈 · 교차선 혼합 · 사선 어는 비·얼음싸라기 · 눈은 수분환산량'][mode]
+ mapBar.setup(Array.from({length:28},(_,i)=>kst(6+i*3)),-1)
  zoom(1);show(-1)
 }
 function select(i,keep=false){
@@ -168,6 +228,7 @@ function select(i,keep=false){
  render()
 }
 function activate(tab){
+ document.dispatchEvent(new Event('stopSound'))
  tabs.forEach(b=>{b.classList.toggle('on',b===tab);b.setAttribute('aria-pressed',String(b===tab))})
 }
 const maps=tabs.filter(b=>b.dataset.map)
@@ -182,13 +243,8 @@ $('sheet').onclick=e=>{if(mode===4){
  }
  let x=e.offsetX/scale,y=e.offsetY/scale;zoom(scale>1?1:2.5);if(scale>1)$('box').scrollTo(x*scale-$('box').clientWidth/2,y*scale-$('box').clientHeight/2)}
 $('full').onclick=()=>{$('full').textContent=document.body.classList.toggle('big')?'돌아가기':'크게 보기';window.scrollTo(0,0)}
-$('scrub').oninput=e=>{halt();showFrame(+e.target.value/3-1)}
 $('slot').onchange=e=>{if(mode>=4){halt();return showFrame(+e.target.value)}reset();show(+e.target.value)}
-$('back').onclick=()=>{if(mode>=4){halt();return showFrame(frameIndex-1)}reset();show(slot<1?27:slot-1)}
-$('next').onclick=()=>{if(mode>=4){halt();return showFrame(frameIndex+1)}reset();show(slot+1)}
 $('all').onclick=()=>{reset();zoom(1);show(-1)}
-$('play').onclick=()=>{if(mode>=4){if(playing)return halt();playing=true;$('play').textContent='정지';return showFrame(frameIndex+1)}
- if(timer)return reset();zoom(1);if(slot<0)show(0);$('play').textContent='정지';timer=setInterval(()=>show(slot+1),1150)}
 $('sheet').onerror=()=>$('error').textContent='이미지 수신 실패 · 새로고침해 주세요.'
 async function start(){
  list=await (await fetch('images.json',{cache:'no-store'})).json()

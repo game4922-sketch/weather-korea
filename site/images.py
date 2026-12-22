@@ -18,13 +18,15 @@ upper=[f'{k}_IsbL-{p:04}' for p in levels for k in ['AirTemp','WindU','WindV','D
 maps=['Pressure_MSL']+[k+'-Accum3h_Sfc' for k in ['Precip','Snow','Rain','IcePellets','FreezingRain']]
 wtlevels=[700,500,300,1000,925,850]
 wtkeys={f'{k}_IsbL-{l:04}':(l,k) for k in ['AirTemp','WindU','WindV','DewPointDepression','GeopotentialHeight'] for l in wtlevels}
+high=[100,150,200]
+extraUpper={f'{k}_IsbL-{l:04}' for l in high+levels for k in (['AirTemp','WindU','WindV','DewPointDepression','GeopotentialHeight'] if l in high else ['GeopotentialHeight'])}
 def fields(h):
  ks=set()
  if h<=48:
   ks.update(surface+['TotalCloudCover_Sfc','RelativeHumidity_AGL-2m','PlanetaryBoundaryLayerHeight_Sfc','SnowDepth_Sfc'])
   if h:ks.update(k+'-Accum1h_Sfc' for k in ['Precip','Snow','Rain','IcePellets','FreezingRain'])
  if h%6==0 or h<=84 and h%3==0:
-  ks.update(surface+upper)
+  ks.update(surface+upper);ks.update(extraUpper)
   if h:
    ks.add('ConvectivePrecip-Accum_Sfc')
    for n in (3,6):
@@ -35,7 +37,7 @@ def fields(h):
 pointkeys=set(surface+upper+[f'Precip-Accum{n}h_Sfc' for n in [1,3,6]]+[f'Snow-Accum{n}h_Sfc' for n in [1,3,6]])
 extras=set('TotalCloudCover_Sfc RelativeHumidity_AGL-2m PlanetaryBoundaryLayerHeight_Sfc SnowDepth_Sfc Rain-Accum1h_Sfc IcePellets-Accum1h_Sfc FreezingRain-Accum1h_Sfc ConvectivePrecip-Accum_Sfc'.split())
 def needed(h,k):
- if k in extras:return True
+ if k in extras or k in extraUpper:return True
  return k in pointkeys and (not '-Accum' in k or int(k.split('Accum')[1][0])==(1 if h%3 else 3 if h<=84 else 6) or ('1h_' in k and h<=48) or ('6h_' in k and h%6==0))
 def pointdir():
  return cache/run/'points'
@@ -92,6 +94,9 @@ def decode(task,path):
    if k.startswith(('AirTemp_','DewPoint_')):assert get('units')=='K'
    if k.startswith(('WindU_','WindV_','WindGust_')):assert get('units')=='m s**-1'
    arr=ec.codes_get_values(g).reshape(1201,2400)
+   if k in extraUpper:
+    assert get('level')==int(k[-4:]) and get('typeOfLevel')=='isobaricInhPa'
+    if k.startswith('GeopotentialHeight'):assert get('units')=='gpm'
    if k in wtkeys and h<=84 and h%3==0:
     level,key=wtkeys[k]
     assert get('level')==level and get('typeOfLevel')=='isobaricInhPa'
@@ -171,8 +176,9 @@ def draw(d):
 def supplement():
  dest=pointdir()
  meta=json.loads((dest/'meta.json').read_text())
- if any(k=='TotalCloudCover_Sfc' for h,k in meta['rows']):return
- tasks=[(h,k) for h in range(241) for k in fields(h) if k in extras]
+ have={(h,k) for h,k in meta['rows']}
+ tasks=[(h,k) for h in range(241) for k in fields(h) if k in extras|extraUpper and (h,k) not in have]
+ if not tasks:return
  cols=[]
  with cf.ThreadPoolExecutor(5) as pool:
   for n,(task,path) in enumerate(zip(tasks,pool.map(fetch,tasks))):

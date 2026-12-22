@@ -32,6 +32,25 @@ def fields(h):
  if 6<=h<=87 and h%3==0:ks.update(maps)
  if h<=84 and h%3==0:ks.update(wtkeys)
  return sorted(ks)
+pointkeys=set(surface+upper+[f'Precip-Accum{n}h_Sfc' for n in [1,3,6]]+[f'Snow-Accum{n}h_Sfc' for n in [1,3,6]])
+def needed(h,k):
+ return k in pointkeys and (not '-Accum' in k or int(k.split('Accum')[1][0])==(1 if h%3 else 3 if h<=84 else 6) or ('1h_' in k and h<=48) or ('6h_' in k and h%6==0))
+def pointdir():
+ return cache/run/'points'
+def tiledata():
+ dest=pointdir();dest.mkdir(parents=True,exist_ok=True)
+ cols=[];rows=[]
+ for h in range(241):
+  keys=[k for k in fields(h) if needed(h,k)]
+  if not keys:continue
+  with np.load(cache/f'p{run}-{h}.npz') as src:
+   for k in keys:
+    cols.append(src[k]);rows.append([h,k])
+ data=np.stack(cols,axis=-1).astype('<f4')
+ for i in range(0,80,4):
+  for j in range(0,80,4):
+   data[i:i+4,j:j+4].tofile(dest/f'{i}-{j}.bin')
+ (dest/'meta.json').write_text(json.dumps(dict(run=run,rows=rows,levels=levels),separators=(',',':')))
 def fetch(task):
  h,k=task
  nm=f'{run[:8]}T{run[8:]}Z_MSC_GDPS_{k}_LatLon0.15_PT{h:03}H.grib2'
@@ -72,6 +91,10 @@ def decode(task,path):
     patch=arr[800:900,760:920].astype('float32')
     assert np.isfinite(patch).all() and not (patch==get('missingValue')).any()
     np.save(cache/f'{run}-{h}-{level}-{key}.npy',patch)
+   if needed(h,k):
+    q=arr[812:892,800:880].copy()
+    q[q==get('missingValue')]=np.nan
+    pointbuf[k]=q.astype('float32')
    vals=[float(arr[round((lat+90)/.15),round(lon/.15)]) for _,_,lat,lon in stations]
    assert all(np.isfinite(v) and v!=get('missingValue') for v in vals)
    if k in maps and h%3==0 and 6<=h<=87:
@@ -101,19 +124,23 @@ def backfill(hours):
   pack(h)
   print('WT input',h,flush=True)
  makewt(hours)
-def collect():
- db=cache/(run+'.json')
+pointbuf={}
+def collect(only=False):
+ db=cache/(run+('-point' if only else '')+'.json')
  d=json.loads(db.read_text()) if db.exists() else {}
  for h in range(241):
-  tasks=[(h,k) for k in fields(h) if k not in d.setdefault(str(h),{})]
+  pointbuf.clear()
+  tasks=[(h,k) for k in fields(h) if (not only or needed(h,k)) and k not in d.setdefault(str(h),{})]
   if not tasks:continue
   with cf.ThreadPoolExecutor(6) as pool:
    for task,path in zip(tasks,pool.map(fetch,tasks)):
     d[str(h)][task[1]]=decode(task,path)
     path.unlink()
-  if h<=84 and h%3==0:pack(h)
+  if pointbuf:np.savez(cache/f'p{run}-{h}.npz',**pointbuf)
+  if not only and h<=84 and h%3==0:pack(h)
   temp=db.with_suffix('.tmp');temp.write_text(json.dumps(d));temp.replace(db)
   print(run,h,flush=True)
+ tiledata()
  return d
 def draw(d):
  out=cache/run;out.mkdir(exist_ok=True)
@@ -136,12 +163,22 @@ def publish():
  import shutil
  if (cache/run/'ready').exists() and not (cache/run/'wt84.png').exists():
   backfill(range(0,85,3))
+ if (cache/run/'ready').exists() and not (pointdir()/'meta.json').exists():
+  collect(True)
  dist=Path('public');dist.mkdir(exist_ok=True)
  for n in ['index.html','manifest.webmanifest','icon192.png','icon512.png','sw.js']:shutil.copyfile(site/n,dist/n)
+ for name in ['point.js','places.json']:
+  if (site/name).exists():shutil.copyfile(site/name,dist/name)
+ available=[]
  rows=json.loads((site/'images.json').read_text())
  for row in rows:shutil.copyfile(site/row['file'],dist/row['file'])
  dirs=sorted([p for p in cache.iterdir() if p.is_dir() and (p/'ready').exists()],reverse=True)
  for folder in dirs[:4]:
+  if (folder/'points'/'meta.json').exists():
+   if folder in dirs[:2]:
+    shutil.copytree(folder/'points',dist/f'points-{folder.name}',dirs_exist_ok=True)
+    available.append(folder.name)
+   else:shutil.rmtree(folder/'points')
   for p in sorted(folder.glob('*-*.png'),key=lambda p:(not p.name.startswith('Gyeryong'),p.name)):
    en,kind=p.stem.split('-');city=next((s[0] for s in stations if s[1]==en),'')
    name=folder.name+'-'+p.name
@@ -154,6 +191,7 @@ def publish():
     rows.append(dict(run=folder.name,city='',kind=4,h=h,file=name,updated=(folder/'ready').read_text()))
   elif folder not in dirs[:2]:
    for f in folder.glob('wt*.png'):f.unlink()
+ (dist/'point-runs.json').write_text(json.dumps(available))
  (dist/'images.json').write_text(json.dumps(rows,ensure_ascii=False),encoding='utf8')
  for p in dirs[4:]:
   if re.fullmatch(r'\d{10}',p.name):

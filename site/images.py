@@ -122,14 +122,19 @@ def pack(h):
   parts={key:cache/f'{run}-{h}-{l}-{key}.npy' for level,key in wtkeys.values() if level==l}
   np.savez(path,**{key:np.load(f) for key,f in parts.items()})
   for f in parts.values():f.unlink()
+def wt_current(h):
+ folder=cache/run
+ return (folder/f'wt{h}.png').exists() and (folder/'wt-colors-v2').exists()
 def makewt(hours):
  out=cache/run
- missing=[h for h in hours if not (out/f'wt{h}.png').exists()]
+ missing=[h for h in hours if not wt_current(h)]
  if missing:
   subprocess.run([sys.executable,root/'wtplot.py',cache,run,*map(str,missing)],check=True)
+ if all((out/f'wt{h}.png').exists() for h in range(0,85,3)):
+  (out/'wt-colors-v2').touch()
 def backfill(hours):
  for h in hours:
-  if (cache/run/f'wt{h}.png').exists() or all((cache/f'{run}-{h}-{l}.npz').exists() for l in wtlevels):continue
+  if wt_current(h) or all((cache/f'{run}-{h}-{l}.npz').exists() for l in wtlevels):continue
   tasks=[(h,k) for k in wtkeys]
   with cf.ThreadPoolExecutor(6) as pool:
    for task,path in zip(tasks,pool.map(fetch,tasks)):
@@ -251,8 +256,10 @@ def publish():
    shutil.copyfile(p,dist/name)
    rows.append(dict(run=folder.name,city=city,kind=int(kind),file=name,updated=(folder/'ready').read_text()))
   if folder in dirs[:2] and all((folder/f'wt{h}.png').exists() for h in range(0,85,3)):
+   if not (folder/'wt-colors-v2').exists():
+    subprocess.run([sys.executable,'-c',"import images; images.backfill(range(0,85,3))",folder.name],env=dict(os.environ,PYTHONPATH=str(root)),check=True)
    for h in range(0,85,3):
-    name=f'{folder.name}-wt{h}.png'
+    name=f'{folder.name}-wt{h}-v2.png'
     shutil.copyfile(folder/f'wt{h}.png',dist/name)
     rows.append(dict(run=folder.name,city='',kind=4,h=h,file=name,updated=(folder/'ready').read_text()))
   elif folder not in dirs[:2]:

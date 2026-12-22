@@ -55,14 +55,15 @@ def panel(level,h):
    cs=ax.contour(x,y,a,np.arange(np.floor(a.min()/step)*step,np.ceil(a.max()/step)*step+1,step),colors=col,linewidths=.62,linestyles=style)
    ax.clabel(cs,fmt='%d',fontsize=8,inline_spacing=2)
    for sign,letter in zip([1,-1],letters):
+    center_color={'H':'blue','L':'red','W':'red','C':'blue'}[letter]
     mask=(sign*a==maximum_filter(sign*a,21))&(abs(x)<555)&(abs(y)<610)
     used=[]
     for i,j in sorted(zip(*np.where(mask)),key=lambda ij:-sign*a[ij]):
      X,Y=x[i,j],y[i,j]
      if any(np.hypot(X-u,Y-v)<290 for u,v in used):continue
      used.append((X,Y))
-     ax.text(X,Y,letter,ha='center',color=col,fontsize=14,family='Liberation Serif')
-     ax.text(X,Y-31,str(round(a[i,j])),ha='center',color=col,fontsize=8)
+     ax.text(X,Y,letter,ha='center',color=center_color,fontsize=14,family='Liberation Serif')
+     ax.text(X,Y-31,str(round(a[i,j])),ha='center',color=center_color,fontsize=8)
      if len(used)>=3:break
   xx,yy=np.meshgrid(np.arange(-590,600,42),np.arange(-638,650,42))
   lo,la=proj(xx,yy,inverse=True)

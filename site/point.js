@@ -45,22 +45,40 @@ async function generate(){
  draw()
  }catch(e){if(id===serial)msg.textContent='자료를 표시할 수 없습니다. 초기시각을 확인하고 다시 생성하세요.'}
 }
-function pick(k){kind=k;buttons.forEach((b,i)=>b.classList.toggle('on',i===k));$('soundingTime').hidden=k!==3;if(valid)draw();else if(loaded&&search.value.trim()===selected)generate()}
+function pick(k){kind=k;if(k!==3)range=k
+ $('ranges').hidden=k===3
+ $('chartwrap').scrollTo(0,0);canvas.style.width='100%'
+ buttons.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===k)))
+ buttons.forEach((b,i)=>b.classList.toggle('on',i===k));$('soundingTime').hidden=k!==3;if(valid)draw();else if(loaded&&search.value.trim()===selected)generate()}
 buttons.forEach((b,k)=>b.onclick=()=>pick(k))
-run.onchange=()=>{setTime();generate()}
+function updateStamp(){
+ const t=list.find(q=>q.run===run.value&&q.updated)?.updated
+ $('updated').textContent=t?'갱신 '+t+' KST':'초기 '+run.selectedOptions[0].textContent
+}
+run.onchange=()=>{updateStamp();setTime();generate()}
 lead.onchange=()=>{if(valid)draw();else generate()}
 for(let [name,delta] of [['earlier',-1],['later',1]])$(name).onclick=()=>{lead.selectedIndex=(lead.selectedIndex+delta+hours.length)%hours.length;lead.onchange()}
-$('custom').onclick=async()=>{
- if(!$('finder').hidden){select(mode,true);return}
- halt();seq++;document.body.classList.remove('wt','big');document.body.classList.add('custom');$('custom').classList.add('on');$('custom').setAttribute('aria-expanded','true');$('finder').hidden=false
- tabs.forEach(b=>b.classList.remove('on'))
+let range=1,request=0
+async function openPoint(tab){
+ const token=++request
+ halt();seq++;activate(tab)
+ document.body.classList.remove('wt','big','zoomed');document.body.classList.add('custom')
+ $('full').textContent='크게 보기';$('finder').hidden=false
+ $('updated').textContent='';$('ranges').hidden=tab===$('skew')
+ $('soundingTime').hidden=tab!==$('skew')
+
+
+
  if(!loaded){
- try{let runs=await get('point-runs.json');if(!runs.length)throw Error()
+ try{let runs=await get('point-runs.json');if(token!==request||$('finder').hidden)return;if(!runs.length)throw Error()
  run.replaceChildren(...runs.map(r=>new Option(r.slice(0,4)+'.'+r.slice(4,6)+'.'+r.slice(6,8)+' '+r.slice(8)+'Z',r)));setTime();loaded=true}
  catch{msg.textContent='지점 자료 준비 중입니다. 잠시 후 다시 열어 주세요.';return}
  }
- pick(kind)
+ updateStamp()
+ pick(tab===$('skew')?3:range)
 }
+$('series').onclick=()=>openPoint($('series'))
+$('skew').onclick=()=>openPoint($('skew'))
 canvas.onclick=()=>{canvas.style.width=canvas.style.width==='235%'?'100%':'235%'}
 $('pointSave').onclick=()=>{if(!valid)return;let a=document.createElement('a');a.download='GDPS_'+run.value+'_'+cur.name+'_'+cur.lat.toFixed(3)+'_'+cur.lon.toFixed(3)+'_'+(kind===3?'SkewT_'+lead.value:buttons[kind].textContent)+'.png';a.href=canvas.toDataURL();a.click()}
 const blue='#123bb3',red='#cd1829',green='#008149',ink='#132a3f',gray='#b8c6c6'

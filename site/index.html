@@ -1,8 +1,8 @@
-<!DOCTYPE html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>기상마루 · GDPS 예보도</title><meta name="theme-color" content="#102e47"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon192.png"><link rel="apple-touch-icon" href="icon192.png">
+<!DOCTYPE html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ECCC GDPS(캐나다 기상모델)</title><meta name="theme-color" content="#102e47"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon192.png"><link rel="apple-touch-icon" href="icon192.png">
 <style>
 *{box-sizing:border-box}body{margin:0;background:#e9eef2;color:#183449;font:14px/1.45 system-ui,'Malgun Gothic',sans-serif}header{background:#102e47;color:white}header div,main{max-width:1140px;margin:auto}header div,nav,.line,.tools{display:flex;align-items:center;gap:8px}header div{padding:13px 15px;font-size:19px;font-weight:bold}header b{color:#63e3d1;font-size:14px}small{font-size:12px;font-weight:400;margin-left:auto}button,a,select{font:inherit;color:inherit;background:white;padding:8px 12px;border:1px solid #cedbe4;border-radius:6px;text-decoration:none;cursor:pointer;min-height:38px;font-weight:600}button:hover,a:hover{color:#006c78;border-color:#118488}nav{padding:12px 0;gap:4px}nav button{flex:1;white-space:nowrap}button.on{background:#066c77;color:white;border-color:#066c77}section{background:white;border:1px solid #cedbe4;border-radius:10px 10px 0 0;padding:12px}.line,.tools{flex-wrap:wrap}.tools{padding-top:10px;gap:5px}label{display:flex;align-items:center;gap:6px;font-size:13px}#period{font-size:13px;font-weight:600;color:#315a70;margin-right:auto}.line a{color:#006f75;margin-left:auto}#box{overflow:auto;background:#d6e0e6;text-align:center;max-height:calc(100dvh - 92px);overscroll-behavior:auto;position:relative;scrollbar-width:thin}#sheet{display:block;width:100%;margin:auto;cursor:zoom-in}#frame{display:none;position:relative;overflow:hidden;margin:auto;width:100%}#cut{display:block;position:absolute}#legend{width:100%;display:none}footer{padding:12px;color:#526b7b;font-size:12px}footer a{padding:0;border:none;background:none;text-decoration:underline}#error{color:#aa3300}body.big header,body.big nav,body.big .line,body.big footer{display:none}body.big main{max-width:none}body.big #box{max-height:calc(100dvh - 76px)}body.big .tools{padding:0}button:disabled{opacity:.4}#panel[hidden],#point[hidden]{display:none}#panel{display:flex;gap:4px}#panel button{padding:5px 9px}
 @media(max-width:700px){nav{padding:6px 3px;gap:3px}nav button{font-size:12px;padding:6px 2px}select,button,a{font-size:12px;padding:6px}section{padding:7px}header div{padding:10px;font-size:16px}small{font-size:10px}.tools{padding-top:6px}#period{flex-basis:100%;font-size:12px}.line{gap:4px}label{font-size:11px;gap:2px}#box{max-height:80dvh}.line a{margin:0 0 0 auto}#panel{width:100%}#slot{flex:1}body.big #box{max-height:calc(100dvh - 145px)}}
-nav button:last-child{flex:.58}
+
 body.wt #box{background:white;max-height:none}
 body.wt #sheet{max-width:calc((100dvh - 235px)*1.3636)}
 body.wt.big #sheet{max-width:calc((100dvh - 110px)*1.3636)}
@@ -10,12 +10,12 @@ body.wt.zoomed #sheet{max-width:none}
 body.wt.zoomed #box{max-height:78dvh}
 body.wt #panel{flex-wrap:wrap}
 body.wt #slot{min-width:145px}
-@media(max-width:390px){nav button{font-size:11px;padding-inline:0}nav button:last-child{flex:.48}}
+
 @media(max-height:500px){body.wt #sheet{max-width:100%}}
 
-#custom{display:block;width:100%;text-align:left;color:#00636a;margin-bottom:8px;padding:9px 14px}
-#custom.on{background:#066c77;color:white}
-#custom span{float:right}
+
+
+
 #finder[hidden],#chartwrap[hidden],body.custom #box,body.custom main>section:not(#finder),body.custom #desc{display:none}
 #finder input{font:inherit;font-size:16px;padding:9px;border:1px solid #b6ccd5;border-radius:6px;width:100%;min-width:0}
 #finder label{flex:1;min-width:100px;white-space:nowrap}#finder label input{flex:1;width:0}#finder .line{overflow-wrap:anywhere}#placeInfo{display:none}body.custom #placeInfo{display:block;background:white;color:#456173;font-size:12px;padding:10px}#placeInfo p{margin:4px 0}
@@ -31,19 +31,29 @@ body.wt #slot{min-width:145px}
 #make{background:#006c77;color:white}
 #finder .types{display:flex;gap:4px}
 .types button{flex:1;padding:6px 2px}
-#point select{appearance:none;border:0;pointer-events:none}
+header div{flex-wrap:wrap;gap:3px 12px}header b{font-size:inherit}header small{white-space:nowrap}
+#finder .types[hidden]{display:none}
+#finder .types{background:#edf3f6;padding:4px;border-radius:9px;margin-bottom:12px}
+.types button{background:transparent;border-color:transparent;color:#426076}
+.types button.on{background:white;color:#00636a;border-color:#bed4dc;box-shadow:0 1px 3px #1234}
+#finder input:focus,button:focus-visible,select:focus-visible{outline:2px solid #078492;outline-offset:1px}
+#finder label input{padding:8px 5px}
+#soundingTime select{flex:1;text-align:center}
+@media(max-width:700px){header small{width:100%;color:#c4dce7;font-size:11px}nav button,.types button{min-height:42px;font-size:clamp(11px,3.3vw,14px)}#finder .types{gap:1px}#finder label{min-width:0}#finder .line{gap:6px}#make{padding-inline:12px}#cycles{font-size:12px}#finder{border-radius:0}}
+
 </style>
-<header><div>기상마루 <b>GDPS 0.15°</b><small id="updated"></small></div></header>
-<main><nav><button>초단기 48h</button><button>단기 84h</button><button>장기 240h</button><button>3시간 강수</button><button>WT</button></nav>
-<button id="custom" disabled aria-expanded="false">＋ 지점 검색 · 시계열도 / 단열선도 <span>⌄</span></button>
+<header><div><span>ECCC GDPS<b>(캐나다 기상모델)</b></span><small id="updated"></small></div></header>
+<main><nav aria-label="예보 자료"><button data-map="3" disabled>3시간강수</button><button id="series">시계열도</button><button data-map="4" disabled>WINTEM</button><button id="skew">단열선도</button></nav>
+
 <section id="finder" hidden>
+<div class="types" id="ranges"><button>초단기(48시간)</button><button>단기(84시간)</button><button>중기(240시간)</button></div>
 <form id="location">
 <div class="line"><input id="searchPlace" aria-label="지역 이름" placeholder="지역 이름 검색 · 예) 서울, 대전 유성구, 엄사면" autocomplete="off"></div>
 <div id="matches"></div>
 <div class="line"><label>위도<input id="latitude" type="number" step="any" required min="31.8" max="43.65" value="36.30"></label><label>경도<input id="longitude" type="number" required step="any" min="120" max="131.85" value="127.21"></label><button id="make">생성</button></div>
 <p>지역을 선택하거나 좌표를 입력하세요. 북위 31.80~43.65° · 동경 120~131.85°</p>
 </form>
-<div class="types"><button>초단기 48h</button><button>단기 84h</button><button>장기 240h</button><button>단열선도</button></div>
+
 <div class="line"><label>초기<select id="cycles"></select></label><button id="pointSave" disabled>↓ PNG 저장</button></div>
 <div class="line" id="soundingTime" hidden><button id="earlier" aria-label="이전 단열선도">◀</button><select id="lead" aria-label="단열선도 유효시각"></select><button id="later" aria-label="다음 단열선도">▶</button></div>
 <div id="msg" role="status"></div>
@@ -57,7 +67,7 @@ body.wt #slot{min-width:145px}
 <footer>초기시각 UTC(Z) · 예보시각 한국시간(KST) · ECCC GDPS GRIB2 기반 개인 제작 자료<br><span id="desc"></span><br>자료 <a href="https://dd.weather.gc.ca/">Environment and Climate Change Canada</a> · 지도 Natural Earth · <a href="https://open.canada.ca/en/open-government-licence-canada">Open Government Licence – Canada</a></footer></main>
 <script>
 const $=id=>document.getElementById(id),tabs=[...document.querySelectorAll('nav button')],hours=[48,84,240,84]
-let list=[],mode=1,rec,scale=1,slot=-1,timer
+let list=[],mode=3,rec,scale=1,slot=-1,timer
 function kst(h){let r=rec.run;return new Date(Date.UTC(+r.slice(0,4),r.slice(4,6)-1,+r.slice(6,8),+r.slice(8)+9+h)).toISOString().slice(5,16).replace('T',' ').replace('-','/')}
 function reset(){clearInterval(timer);timer=null;$('play').textContent='재생'}
 function zoom(z){document.body.classList.toggle("zoomed",z>1);scale=Math.min(5,Math.max(1,z));$('sheet').style.width=$('frame').style.width=scale*100+'%';$('fit').textContent=scale==1?'폭 맞춤':Math.round(scale*100)+'%';if(scale==1)$('box').scrollTo(0,0)}
@@ -115,7 +125,7 @@ function render(){
 
  reset();rec=list.find(q=>q.kind===mode&&q.run===$('run').value&&(mode===3||q.city===$('city').value))
  if(!rec)return
- $('sheet').alt=tabs[mode].textContent+' '+(rec.city||'한반도')+' '+rec.run+' UTC'
+ $('sheet').alt='3시간강수'+' '+(rec.city||'한반도')+' '+rec.run+' UTC'
  $('error').textContent='';$('sheet').src=$('cut').src=$('save').href=rec.file
  $('save').download=rec.file.split('/').pop()
  $('updated').textContent=rec.updated?'갱신 '+rec.updated+' KST':'보관 자료'
@@ -124,7 +134,8 @@ function render(){
  zoom(1);show(-1)
 }
 function select(i,keep=false){
- document.body.classList.remove("custom");$("custom").classList.remove("on");$("custom").setAttribute("aria-expanded","false");$("finder").hidden=$("chartwrap").hidden=true;mode=i;tabs.forEach((b,n)=>{b.classList.toggle('on',n===i);b.setAttribute('aria-pressed',n===i)})
+ mode=i;activate(tabs.find(b=>Number(b.dataset.map)===i))
+ document.body.classList.remove('custom');$('finder').hidden=$('chartwrap').hidden=true
  $('point').hidden=i>=3;$('panel').hidden=i<3
  let rows=list.filter(q=>q.kind===i),old=$('run').value,city=$('city').value
  $('city').replaceChildren(...[...new Set(rows.map(q=>q.city))].map(n=>new Option(n,n)))
@@ -134,7 +145,11 @@ function select(i,keep=false){
  if(keep&&runs.includes(old))$('run').value=old
  render()
 }
-tabs.forEach((b,i)=>{b.disabled=true;b.onclick=()=>select(i,true)})
+function activate(tab){
+ tabs.forEach(b=>{b.classList.toggle('on',b===tab);b.setAttribute('aria-pressed',String(b===tab))})
+}
+const maps=tabs.filter(b=>b.dataset.map)
+maps.forEach(b=>b.onclick=()=>select(Number(b.dataset.map),true))
 $('city').onchange=()=>select(mode,true);$('run').onchange=render
 $('in').onclick=()=>zoom(scale+.5);$('out').onclick=()=>zoom(scale-.5);$('fit').onclick=()=>zoom(1)
 $('sheet').onclick=e=>{if(mode===4){
@@ -154,7 +169,10 @@ $('play').onclick=()=>{if(mode===4){if(playing)return halt();playing=true;$('pla
 $('sheet').onerror=()=>$('error').textContent='이미지 수신 실패 · 새로고침해 주세요.'
 async function start(){
  list=await (await fetch('images.json',{cache:'no-store'})).json()
- tabs.forEach((b,i)=>b.disabled=!list.some(q=>q.kind===i));select(list.some(q=>q.kind==1)?1:list[0].kind);$('custom').disabled=false
+ maps.forEach(b=>b.disabled=!list.some(q=>q.kind===Number(b.dataset.map)))
+ if(!$('finder').hidden)return
+ const first=maps.find(b=>!b.disabled)
+ if(first)select(Number(first.dataset.map));else $('series').click()
 }
 </script><script src="point.js"></script><script>
 start().catch(()=>$('error').textContent='예보 이미지 목록을 불러올 수 없습니다.')

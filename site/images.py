@@ -33,7 +33,9 @@ def fields(h):
  if h<=84 and h%3==0:ks.update(wtkeys)
  return sorted(ks)
 pointkeys=set(surface+upper+[f'Precip-Accum{n}h_Sfc' for n in [1,3,6]]+[f'Snow-Accum{n}h_Sfc' for n in [1,3,6]])
+extras=set('TotalCloudCover_Sfc RelativeHumidity_AGL-2m PlanetaryBoundaryLayerHeight_Sfc SnowDepth_Sfc Rain-Accum1h_Sfc IcePellets-Accum1h_Sfc FreezingRain-Accum1h_Sfc ConvectivePrecip-Accum_Sfc'.split())
 def needed(h,k):
+ if k in extras:return True
  return k in pointkeys and (not '-Accum' in k or int(k.split('Accum')[1][0])==(1 if h%3 else 3 if h<=84 else 6) or ('1h_' in k and h<=48) or ('6h_' in k and h%6==0))
 def pointdir():
  return cache/run/'points'
@@ -166,12 +168,34 @@ def draw(d):
  assert len(list(out.glob('*-*.png')))==4
  makewt(range(0,85,3))
  (out/'ready').write_text(dt.datetime.now(dt.timezone(dt.timedelta(hours=9))).strftime('%m/%d %H:%M'))
+def supplement():
+ dest=pointdir()
+ meta=json.loads((dest/'meta.json').read_text())
+ if any(k=='TotalCloudCover_Sfc' for h,k in meta['rows']):return
+ tasks=[(h,k) for h in range(241) for k in fields(h) if k in extras]
+ cols=[]
+ with cf.ThreadPoolExecutor(5) as pool:
+  for n,(task,path) in enumerate(zip(tasks,pool.map(fetch,tasks))):
+   h,k=task
+   decode(task,path);path.unlink()
+   cols.append(pointbuf.pop(k))
+   if n%40==0:print('Additional fields',n,len(tasks),flush=True)
+ extra=np.stack(cols,axis=-1)
+ for i in range(0,80,4):
+  for j in range(0,80,4):
+   f=dest/f'{i}-{j}.bin'
+   old=np.fromfile(f,dtype='<f4').reshape(4,4,len(meta['rows']))
+   np.concatenate([old,extra[i:i+4,j:j+4]],axis=-1).astype('<f4').tofile(f.with_suffix('.new'))
+ for f in dest.glob('*.new'):f.replace(f.with_suffix('.bin'))
+ meta['rows'].extend(tasks)
+ (dest/'meta.json').write_text(json.dumps(meta,separators=(',',':')))
 def publish():
  import shutil
  if (cache/run/'ready').exists() and not (cache/run/'wt84.png').exists():
   backfill(range(0,85,3))
  if (cache/run/'ready').exists() and not (pointdir()/'meta.json').exists():
   collect(True)
+ if (pointdir()/'meta.json').exists():supplement()
  dist=Path('public');dist.mkdir(exist_ok=True)
  for n in ['index.html','manifest.webmanifest','icon192.png','icon512.png','sw.js']:shutil.copyfile(site/n,dist/n)
  for name in ['point.js','places.json']:

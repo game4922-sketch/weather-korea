@@ -12,9 +12,44 @@ body.wt #panel{flex-wrap:wrap}
 body.wt #slot{min-width:145px}
 @media(max-width:390px){nav button{font-size:11px;padding-inline:0}nav button:last-child{flex:.48}}
 @media(max-height:500px){body.wt #sheet{max-width:100%}}
+
+#custom{display:block;width:100%;text-align:left;color:#00636a;margin-bottom:8px;padding:9px 14px}
+#custom.on{background:#066c77;color:white}
+#custom span{float:right}
+#finder[hidden],#chartwrap[hidden],body.custom #box,body.custom main>section:not(#finder),body.custom #desc{display:none}
+#finder input{font:inherit;font-size:16px;padding:9px;border:1px solid #b6ccd5;border-radius:6px;width:100%;min-width:0}
+#finder label{flex:1;min-width:100px}
+#finder select{min-width:0;max-width:100%}
+#finder .line{margin:7px 0}
+#matches{max-height:175px;overflow:auto}
+#matches button{width:100%;text-align:left;border:0;border-bottom:1px solid #ddd}
+#finder p{font-size:12px;margin:6px 0;color:#426076}
+#chartwrap{background:white;overflow:auto;max-height:87dvh}
+#chart{display:block;width:100%;cursor:zoom-in}
+#msg{font-size:13px;color:#07575c;font-weight:bold}
+#finder [hidden]{display:none}
+#make{background:#006c77;color:white}
+#finder .types{display:flex;gap:4px}
+.types button{flex:1;padding:6px 2px}
+#point select{appearance:none;border:0;pointer-events:none}
 </style>
 <header><div>기상마루 <b>GDPS 0.15°</b><small id="updated"></small></div></header>
 <main><nav><button>초단기 48h</button><button>단기 84h</button><button>장기 240h</button><button>3시간 강수</button><button>WT</button></nav>
+<button id="custom" aria-expanded="false">＋ 지점 검색 · 시계열도 / 단열선도 <span>⌄</span></button>
+<section id="finder" hidden>
+<form id="location">
+<div class="line"><input id="searchPlace" aria-label="지역 이름" placeholder="지역 이름 검색 · 예) 서울, 대전 유성구, 엄사면" autocomplete="off"></div>
+<div id="matches"></div>
+<div class="line"><label>위도<input id="latitude" type="number" step="any" required min="31.8" max="43.65" value="36.30"></label><label>경도<input id="longitude" type="number" required step="any" min="120" max="131.85" value="127.21"></label><button id="make">생성</button></div>
+<p>지역을 선택하거나 좌표를 입력하세요. 북위 31.80~43.65° · 동경 120~131.85°</p>
+</form>
+<div class="types"><button>초단기 48h</button><button>단기 84h</button><button>장기 240h</button><button>단열선도</button></div>
+<div class="line"><label>초기<select id="cycles"></select></label><button id="pointSave" disabled>↓ PNG 저장</button></div>
+<div class="line" id="soundingTime" hidden><button id="earlier" aria-label="이전 단열선도">◀</button><select id="lead" aria-label="단열선도 유효시각"></select><button id="later" aria-label="다음 단열선도">▶</button></div>
+<div id="msg" role="status"></div>
+<p>가장 가까운 0.15° 격자 · 그림을 누르면 확대됩니다. 지명 좌표는 대표 위치이며 시군구 등은 하위 지역 중심점의 평균을 사용할 수 있습니다.</p>
+<p>지명 출처 · 행정안전부 법정동, 국토지리정보원 브이월드(공공누리 제1유형) · <a style="padding:0;border:0;text-decoration:underline" href="https://github.com/swuhalee/korea-regions-with-coords">swuhalee 좌표 자료</a> 가공</p>
+</section><div id="chartwrap" hidden><canvas id="chart" aria-label="지점 예보도"></canvas></div>
 <section><div class="line"><label id="point">지점<select id="city"></select></label><label>초기<select id="run"></select></label><a id="save" download>↓ PNG 저장</a></div>
 <div class="tools"><span id="period"></span><div id="panel" hidden><button id="all">전체 28장</button><button id="back" aria-label="이전 시간">◀</button><select id="slot" aria-label="3시간 구간"></select><button id="next" aria-label="다음 시간">▶</button><button id="play">재생</button></div>
 <button id="out" aria-label="축소">−</button><button id="fit">폭 맞춤</button><button id="in" aria-label="확대">＋</button><button id="full">크게 보기</button></div><div id="error" role="status"></div></section>
@@ -89,7 +124,7 @@ function render(){
  zoom(1);show(-1)
 }
 function select(i,keep=false){
- mode=i;tabs.forEach((b,n)=>{b.classList.toggle('on',n===i);b.setAttribute('aria-pressed',n===i)})
+ document.body.classList.remove("custom");$("custom").classList.remove("on");$("custom").setAttribute("aria-expanded","false");$("finder").hidden=$("chartwrap").hidden=true;mode=i;tabs.forEach((b,n)=>{b.classList.toggle('on',n===i);b.setAttribute('aria-pressed',n===i)})
  $('point').hidden=i>=3;$('panel').hidden=i<3
  let rows=list.filter(q=>q.kind===i),old=$('run').value,city=$('city').value
  $('city').replaceChildren(...[...new Set(rows.map(q=>q.city))].map(n=>new Option(n,n)))
@@ -123,4 +158,4 @@ async function start(){
 }
 start().catch(()=>$('error').textContent='예보 이미지 목록을 불러올 수 없습니다.')
 if(location.protocol!=='file:'&&'serviceWorker'in navigator)navigator.serviceWorker.register('sw.js')
-</script></html>
+</script><script src="point.js"></script></html>

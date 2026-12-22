@@ -11,7 +11,7 @@ now=dt.datetime.now(dt.timezone.utc)
 t=now-dt.timedelta(hours=5,minutes=30)
 run=sys.argv[1] if len(sys.argv)>1 else t.replace(hour=t.hour//12*12).strftime('%Y%m%d%H')
 assert re.fullmatch(r'\d{8}(00|12)',run)
-stations=[('계룡 엄사','Gyeryong',36.3,127.21),('서울','Seoul',37.57,126.97),('부산','Busan',35.18,129.07)]
+stations=[('계룡','Gyeryong',36.3,127.21)]
 levels=[250,300,400,500,600,700,800,850,925,950,1000]
 surface='AirTemp_AGL-2m DewPoint_AGL-2m Pressure_Sfc Pressure_MSL WindU_AGL-10m WindV_AGL-10m WindGust_AGL-10m'.split()
 upper=[f'{k}_IsbL-{p:04}' for p in levels for k in ['AirTemp','WindU','WindV','DewPointDepression']]
@@ -156,7 +156,7 @@ def draw(d):
    subprocess.run([sys.executable,root/f'plot{kind}.py',src,run,out/f'{en}-{kind}.png',name,en,str(lat),str(lon),str(round(lat/.15)*.15),str(round(lon/.15)*.15)],check=True)
  for p in out.glob('*-*.png'):
   with Image.open(p) as im:im.verify()
- assert len(list(out.glob('*-*.png')))==10
+ assert len(list(out.glob('*-*.png')))==4
  makewt(range(0,85,3))
  (out/'ready').write_text(dt.datetime.now(dt.timezone(dt.timedelta(hours=9))).strftime('%m/%d %H:%M'))
 def publish():
@@ -171,7 +171,9 @@ def publish():
   if (site/name).exists():shutil.copyfile(site/name,dist/name)
  available=[]
  rows=json.loads((site/'images.json').read_text())
- for row in rows:shutil.copyfile(site/row['file'],dist/row['file'])
+ for row in rows:
+  if row['city']:row['city']='계룡'
+  shutil.copyfile(site/row['file'],dist/row['file'])
  dirs=sorted([p for p in cache.iterdir() if p.is_dir() and (p/'ready').exists()],reverse=True)
  for folder in dirs[:4]:
   if (folder/'points'/'meta.json').exists():
@@ -181,6 +183,7 @@ def publish():
    else:shutil.rmtree(folder/'points')
   for p in sorted(folder.glob('*-*.png'),key=lambda p:(not p.name.startswith('Gyeryong'),p.name)):
    en,kind=p.stem.split('-');city=next((s[0] for s in stations if s[1]==en),'')
+   if en not in ('Gyeryong','Korea'):continue
    name=folder.name+'-'+p.name
    shutil.copyfile(p,dist/name)
    rows.append(dict(run=folder.name,city=city,kind=int(kind),file=name,updated=(folder/'ready').read_text()))

@@ -6,3 +6,4 @@ scipy
 pyproj
 pyshp>=2.3,<4
 pillow
+requests>=2.32,<3

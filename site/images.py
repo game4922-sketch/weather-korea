@@ -51,22 +51,28 @@ def tiledata():
   for j in range(0,80,4):
    data[i:i+4,j:j+4].tofile(dest/f'{i}-{j}.bin')
  (dest/'meta.json').write_text(json.dumps(dict(run=run,rows=rows,levels=levels),separators=(',',':')))
+import threading,requests
+client=threading.local()
 def fetch(task):
  h,k=task
  nm=f'{run[:8]}T{run[8:]}Z_MSC_GDPS_{k}_LatLon0.15_PT{h:03}H.grib2'
  dst=cache/nm
  if dst.exists():return dst
- for attempt in range(4):
+ if not hasattr(client,'session'):client.session=requests.Session()
+ for attempt in range(7):
   old=now.strftime('%Y%m%d')!=run[:8]
   base=['https://dd.weather.gc.ca/today',f'https://hpfx.collab.science.gc.ca/{run[:8]}/WXO-DD'][(attempt+int(old))%2]
   url=f'{base}/model_gdps/15km/{run[8:]}/{h:03}/{nm}'
   tmp=dst.with_suffix('.part')
-  if not subprocess.run(['curl','-fsSL','--connect-timeout','8','--max-time','28',url,'-o',str(tmp)]).returncode:
-   with tmp.open('rb') as f:
-    if f.read(4)==b'GRIB':
-     f.seek(-4,2)
-     if f.read()==b'7777':f.close();tmp.replace(dst);return dst
-  if attempt<3:time.sleep([1,20,60][attempt])
+  try:
+   with client.session.get(url,timeout=(5,22)) as response:
+    raw=response.content
+    if response.status_code==200 and raw.startswith(b'GRIB') and raw.endswith(b'7777'):
+     tmp.write_bytes(raw)
+     tmp.replace(dst)
+     return dst
+  except requests.RequestException:pass
+  if attempt<6:time.sleep([1,2,4,8,18,40][attempt])
  raise RuntimeError(nm)
 def decode(task,path):
  h,k=task
@@ -126,16 +132,17 @@ def backfill(hours):
  makewt(hours)
 pointbuf={}
 def collect(only=False):
+ with cf.ThreadPoolExecutor(5) as pool:return collect_tasks(pool,only)
+def collect_tasks(pool,only):
  db=cache/(run+('-point' if only else '')+'.json')
  d=json.loads(db.read_text()) if db.exists() else {}
  for h in range(241):
   pointbuf.clear()
   tasks=[(h,k) for k in fields(h) if (not only or needed(h,k)) and k not in d.setdefault(str(h),{})]
   if not tasks:continue
-  with cf.ThreadPoolExecutor(6) as pool:
-   for task,path in zip(tasks,pool.map(fetch,tasks)):
-    d[str(h)][task[1]]=decode(task,path)
-    path.unlink()
+  for task,path in zip(tasks,pool.map(fetch,tasks)):
+   d[str(h)][task[1]]=decode(task,path)
+   path.unlink()
   if pointbuf:np.savez(cache/f'p{run}-{h}.npz',**pointbuf)
   if not only and h<=84 and h%3==0:pack(h)
   temp=db.with_suffix('.tmp');temp.write_text(json.dumps(d));temp.replace(db)

@@ -41,9 +41,21 @@ header div{flex-wrap:wrap;gap:3px 12px}header b{font-size:inherit}header small{w
 #soundingTime select{flex:1;text-align:center}
 @media(max-width:700px){header small{width:100%;color:#c4dce7;font-size:11px}nav button,.types button{min-height:42px;font-size:clamp(11px,3.3vw,14px)}#finder .types{gap:1px}#finder label{min-width:0}#finder .line{gap:6px}#make{padding-inline:12px}#cycles{font-size:12px}#finder{border-radius:0}}
 
+nav [data-map="5"]{flex:1.65}
+#timeline{display:flex;gap:12px;align-items:center;margin-top:9px;color:#155667;font-size:13px;font-weight:600}
+#timeline[hidden]{display:none}#scrub{flex:1;min-width:0;accent-color:#066c77;cursor:pointer}
+body.east #panel{flex:1;min-width:0}body.east #slot{min-width:0;flex:1;text-align:center}
+body.east #play{background:#066c77;color:white;min-width:52px}
+body.east #box{background:white}
+@media(max-width:760px){
+ nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:6px}
+ nav [data-map="5"]{grid-column:1/-1;min-height:37px}
+ body.east #panel{flex-basis:100%}body.east #slot{padding-inline:1px}
+ body.east #period{font-size:13px}
+}
 </style>
 <header><div><span>ECCC GDPS<b>(캐나다 기상모델)</b></span><small id="updated"></small></div></header>
-<main><nav aria-label="예보 자료"><button data-map="3" disabled>3시간강수</button><button id="series">시계열도</button><button data-map="4" disabled>WINTEM</button><button id="skew">단열선도</button></nav>
+<main><nav aria-label="예보 자료"><button data-map="3" disabled>3시간강수</button><button id="series">시계열도</button><button data-map="4" disabled>WINTEM</button><button id="skew">단열선도</button><button data-map="5" disabled>해면기압·누적강수량</button></nav>
 
 <section id="finder" hidden>
 <div class="types" id="ranges"><button>초단기(48시간)</button><button>단기(84시간)</button><button>중기(240시간)</button></div>
@@ -62,7 +74,7 @@ header div{flex-wrap:wrap;gap:3px 12px}header b{font-size:inherit}header small{w
 </div>
 <section><div class="line"><label id="point">지점<select id="city"></select></label><label>초기<select id="run"></select></label><a id="save" download>↓ PNG 저장</a></div>
 <div class="tools"><span id="period"></span><div id="panel" hidden><button id="all">전체 28장</button><button id="back" aria-label="이전 시간">◀</button><select id="slot" aria-label="3시간 구간"></select><button id="next" aria-label="다음 시간">▶</button><button id="play">재생</button></div>
-<button id="out" aria-label="축소">−</button><button id="fit">폭 맞춤</button><button id="in" aria-label="확대">＋</button><button id="full">크게 보기</button></div><div id="error" role="status"></div></section>
+<button id="out" aria-label="축소">−</button><button id="fit">폭 맞춤</button><button id="in" aria-label="확대">＋</button><button id="full">크게 보기</button></div><div id="timeline" hidden><span>+3h</span><input type="range" id="scrub" min="3" max="240" step="3" value="3" aria-label="동아시아 예측시간"><span>+240h</span></div><div id="error"  role="status"></div></section>
 <div id="box"><img id="sheet" alt="예보 원본 이미지"><div id="frame"><img id="cut" alt="선택 시간의 강수 예상도"></div></div>
 <footer>초기시각 UTC(Z) · 예보시각 한국시간(KST) · ECCC GDPS GRIB2 기반 개인 제작 자료<br><span id="desc"></span><br>자료 <a href="https://dd.weather.gc.ca/">Environment and Climate Change Canada</a> · 지도 Natural Earth · <a href="https://open.canada.ca/en/open-government-licence-canada">Open Government Licence – Canada</a></footer></main>
 <script>
@@ -83,44 +95,54 @@ function show(j){
   Object.assign($('cut').style,{width:1340/324*100+'%',left:-x/324*100+'%',top:-y/313*100+'%'})
  }
 }
-let seq=0,wtIndex=0,wtRows=[],playing=false
+let nextMap,seq=0,frameIndex=0,frames=[],playing=false
 function halt(){
  playing=false;clearTimeout(timer);timer=null;$('play').textContent='재생'
 }
-async function wtShow(i){
+async function showFrame(i){
  const id=++seq
- wtIndex=(i+wtRows.length)%wtRows.length
- const row=wtRows[wtIndex],img=new Image()
- $('slot').value=wtIndex;$('error').textContent='불러오는 중…'
- $('sheet').style.visibility='hidden';$('save').removeAttribute('href')
+ frameIndex=(i+frames.length)%frames.length
+ const row=frames[frameIndex],img=new Image()
+ $('slot').value=frameIndex;$('error').textContent='불러오는 중…'
+ if(mode!==5||!playing)$('sheet').style.visibility='hidden';$('save').removeAttribute('href')
  img.src=row.file
  try{await img.decode()}catch{
-  if(id===seq){halt();$('error').textContent='수신 실패 · 다시 시각을 선택해 주세요.'}
+  if(id===seq){$('sheet').style.visibility='hidden';halt();$('error').textContent='수신 실패 · 다시 시각을 선택해 주세요.'}
   return
  }
  if(id!==seq)return
  rec=row
  $('sheet').src=$('save').href=row.file;$('save').download=row.file
  $('sheet').style.visibility='visible'
+ if(mode===5){
+  $('scrub').value=row.h
+  $('period').textContent=kst(row.h-3)+' – '+kst(row.h)+' KST  (+'+row.h+'h)'
+  $('sheet').alt='동아시아 해면기압 및 3시간 누적강수량 '+$('period').textContent
+  nextMap=new Image();nextMap.src=frames[(frameIndex+1)%frames.length].file
+ }else{
  $('period').textContent=kst(row.h)+' KST  (+'+row.h+'h)'
  $('sheet').alt='WT 700 500 300 / 1000 925 850 hPa '+$('period').textContent
+ }
  $('error').textContent=''
- if(playing)timer=setTimeout(()=>wtShow(wtIndex+1),1350)
+ if(playing)timer=setTimeout(()=>showFrame(frameIndex+1),1350)
 }
 function render(){
- const prev=wtRows[wtIndex]?.h||0
+ const prev=frames[frameIndex]?.kind===mode?frames[frameIndex].h:0
  seq++;halt();zoom(1)
  $('sheet').style.visibility='visible'
  document.body.classList.toggle('wt',mode===4)
- $('all').hidden=mode===4
- if(mode===4){
-  wtRows=list.filter(q=>q.kind===4&&q.run===$('run').value).sort((a,b)=>a.h-b.h)
-  rec=wtRows[0]
+ document.body.classList.toggle('east',mode===5)
+ $('timeline').hidden=mode!==5
+ $('slot').setAttribute('aria-label',mode===5?'동아시아 예측시간 선택':mode===4?'WINTEM 예측시간':'3시간 구간')
+ $('all').hidden=mode>=4
+ if(mode>=4){
+  frames=list.filter(q=>q.kind===mode&&q.run===$('run').value).sort((a,b)=>a.h-b.h)
+  rec=frames[0]
   $('sheet').style.display='block';$('frame').style.display='none'
   $('updated').textContent='초기 '+rec.run.slice(4,6)+'/'+rec.run.slice(6,8)+' '+rec.run.slice(8)+'Z'
-  $('desc').textContent='위 700 · 500 · 300 / 아래 1000 · 925 · 850 hPa ｜ 지도를 눌러 확대 ｜ 등온선 1℃ · 황색 습수 0~4℃'
-  $('slot').replaceChildren(...wtRows.map((q,i)=>new Option(kst(q.h)+' (+'+q.h+'h)',i)))
-  return wtShow(Math.max(0,wtRows.findIndex(q=>q.h===prev)))
+  $('desc').textContent=mode===5?'동아시아 · 등압선은 구간 종료 시각의 해면기압(hPa), 색상은 직전 3시간 누적강수량(mm)입니다.':'위 700 · 500 · 300 / 아래 1000 · 925 · 850 hPa ｜ 지도를 눌러 확대 ｜ 등온선 1℃ · 황색 습수 0~4℃'
+  $('slot').replaceChildren(...frames.map((q,i)=>new Option(kst(q.h)+' (+'+q.h+'h)',i)))
+  return showFrame(Math.max(0,frames.findIndex(q=>q.h===prev)))
  }
 
  reset();rec=list.find(q=>q.kind===mode&&q.run===$('run').value&&(mode===3||q.city===$('city').value))
@@ -134,7 +156,7 @@ function render(){
  zoom(1);show(-1)
 }
 function select(i,keep=false){
- mode=i;activate(tabs.find(b=>Number(b.dataset.map)===i))
+ if(i!==5&&location.hash==='#east')history.replaceState(null,'',location.pathname+location.search);mode=i;activate(tabs.find(b=>Number(b.dataset.map)===i))
  document.body.classList.remove('custom');$('finder').hidden=$('chartwrap').hidden=true
  $('point').hidden=i>=3;$('panel').hidden=i<3
  let rows=list.filter(q=>q.kind===i),old=$('run').value,city=$('city').value
@@ -160,18 +182,19 @@ $('sheet').onclick=e=>{if(mode===4){
  }
  let x=e.offsetX/scale,y=e.offsetY/scale;zoom(scale>1?1:2.5);if(scale>1)$('box').scrollTo(x*scale-$('box').clientWidth/2,y*scale-$('box').clientHeight/2)}
 $('full').onclick=()=>{$('full').textContent=document.body.classList.toggle('big')?'돌아가기':'크게 보기';window.scrollTo(0,0)}
-$('slot').onchange=e=>{if(mode===4){halt();return wtShow(+e.target.value)}reset();show(+e.target.value)}
-$('back').onclick=()=>{if(mode===4){halt();return wtShow(wtIndex-1)}reset();show(slot<1?27:slot-1)}
-$('next').onclick=()=>{if(mode===4){halt();return wtShow(wtIndex+1)}reset();show(slot+1)}
+$('scrub').oninput=e=>{halt();showFrame(+e.target.value/3-1)}
+$('slot').onchange=e=>{if(mode>=4){halt();return showFrame(+e.target.value)}reset();show(+e.target.value)}
+$('back').onclick=()=>{if(mode>=4){halt();return showFrame(frameIndex-1)}reset();show(slot<1?27:slot-1)}
+$('next').onclick=()=>{if(mode>=4){halt();return showFrame(frameIndex+1)}reset();show(slot+1)}
 $('all').onclick=()=>{reset();zoom(1);show(-1)}
-$('play').onclick=()=>{if(mode===4){if(playing)return halt();playing=true;$('play').textContent='정지';return wtShow(wtIndex+1)}
+$('play').onclick=()=>{if(mode>=4){if(playing)return halt();playing=true;$('play').textContent='정지';return showFrame(frameIndex+1)}
  if(timer)return reset();zoom(1);if(slot<0)show(0);$('play').textContent='정지';timer=setInterval(()=>show(slot+1),1150)}
 $('sheet').onerror=()=>$('error').textContent='이미지 수신 실패 · 새로고침해 주세요.'
 async function start(){
  list=await (await fetch('images.json',{cache:'no-store'})).json()
  maps.forEach(b=>b.disabled=!list.some(q=>q.kind===Number(b.dataset.map)))
  if(!$('finder').hidden)return
- const first=maps.find(b=>!b.disabled)
+ const first=maps.find(b=>!b.disabled&&b.dataset.map==='5'&&location.hash==='#east')||maps.find(b=>!b.disabled)
  if(first)select(Number(first.dataset.map));else $('series').click()
 }
 </script><script src="point.js"></script><script>

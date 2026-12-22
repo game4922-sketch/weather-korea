@@ -97,6 +97,13 @@ def decode(task,path):
    if k in extraUpper:
     assert get('level')==int(k[-4:]) and get('typeOfLevel')=='isobaricInhPa'
     if k.startswith('GeopotentialHeight'):assert get('units')=='gpm'
+   if h and h%3==0 and k in ('Pressure_MSL','Precip-Accum3h_Sfc'):
+    folder=cache/run
+    folder.mkdir(exist_ok=True)
+    if not (folder/f'east{h}.png').exists():
+     patch=arr[550:1140,190:1370]
+     assert np.isfinite(patch).all() and patch.min()>=0 and not (patch==get('missingValue')).any()
+     np.save(folder/f'{h}-{k}.npy',patch/100 if k=='Pressure_MSL' else patch)
    if k in wtkeys and h<=84 and h%3==0:
     level,key=wtkeys[k]
     assert get('level')==level and get('typeOfLevel')=='isobaricInhPa'
@@ -237,6 +244,18 @@ def publish():
   if row['city']:row['city']='계룡'
   shutil.copyfile(site/row['file'],dist/row['file'])
  dirs=sorted([p for p in cache.iterdir() if p.is_dir() and (p/'ready').exists()],reverse=True)
+ for folder in dirs:
+  if folder not in dirs[:2]:
+   for f in folder.glob('east*.png'):f.unlink()
+   continue
+  frames=[(h,folder/f'east{h}.png') for h in range(3,241,3)]
+  if folder==dirs[0] and not all(p.is_file() for h,p in frames):
+   subprocess.run([sys.executable,root/'east.py',folder.name],check=True)
+  if all(p.is_file() for h,p in frames):
+   for h,p in frames:
+    name=f'{folder.name}-east{h}.png'
+    shutil.copyfile(p,dist/name)
+    rows.append(dict(run=folder.name,city='',kind=5,h=h,file=name,updated=(folder/'ready').read_text()))
  for folder in dirs[:4]:
   if (folder/'points'/'meta.json').exists():
    if folder in dirs[:2]:

@@ -148,12 +148,12 @@ if not wet.any() and total[-1]<.1:
 else:
  for shift,series,color,lab in [(-1,sf,'#ff9700','SF'),(1,cp,'#24bfe6','CP'),(0,amount,'#6552c8','TP')]:
   shown=wet&(series>=.1)
-  a.bar(x[shown]-period/2+shift*period*.29,series[shown],width=period*.27,color=color,edgecolor='#202088',linewidth=.5,label=lab)
+  a.bar(x[shown]+shift*period*.29,series[shown],width=period*.27,clip_on=False,color=color,edgecolor='#202088',linewidth=.5,label=lab)
  if wet.any():a.legend(loc='upper left',fontsize=7,labelspacing=.05,borderpad=.18,handlelength=.7,edgecolor='black',fancybox=False)
  b.plot(x,np.where(total>=.1,total,np.nan),color='green',lw=1.3)
  for j in range(1,len(x)):
   if wet[j]:
-   a.text(x[j]-period/2,0,f'{amount[j]:.1f}',va='top',ha='center',fontsize=6.6 if period==6 else 7.5,clip_on=False)
+   a.text(x[j],0,f'{amount[j]:.1f}',va='top',ha='center',fontsize=6.6 if period==6 else 7.5,clip_on=False)
   if total[j]>=.1 and (wet[j] or j==len(x)-1 and not wet[j-1]):
    b.plot(x[j],total[j],'o',ms=3,color='red',clip_on=False)
    b.annotate(f'{total[j]:.1f}',(x[j],total[j]),xytext=(0,5 if j%2 or period!=6 else 11),textcoords='offset points',ha='center',va='bottom',fontsize=7,color='#932222',bbox=dict(fc='white',ec='none',alpha=.8,pad=.1))

@@ -241,7 +241,7 @@ function meteogram(step,end,W){
  font(j===0?x+9:j===vals.length-1?x-9:x,py,v.toFixed(dec),11,labels==='base'||labels==='temp'?black:'#952021','center')
  })}
  function bars(vals,fy,col,offset,width,base=null){
- vals.forEach((v,j)=>{if(!j||!(v>0))return;let b=base?base[j]:0;rect(X(hs[j]-step/2)+offset-width/2,fy(b+v),width,fy(b)-fy(b+v),col);if(base)base[j]+=v})}
+ vals.forEach((v,j)=>{if(!j||!(v>0))return;let b=base?base[j]:0;rect(X(hs[j])+offset-width/2,fy(b+v),width,fy(b)-fy(b+v),col);if(base)base[j]+=v})}
  title(1,short?'해면기압 (hPa)':'MSLP (hPa)',short?'상대습도 (%)':'RH (%)')
  let lo=Math.floor(Math.min(...msl)/3)*3
  curve(1,rh,axis(1,0,100,true),grass,'#fffac2','top',0)
@@ -264,7 +264,7 @@ function meteogram(step,end,W){
  title(3,short?'1시간 강수량 (mm)':step+'h precip (mm)',short?'비 (청색)   눈 (주황)   어는 비 (자홍)   얼음싸라기 (보라)      누적강수량 (mm)':'Total (mm)')
  const wetMask=rain.map(v=>v>=.1),peak=v=>Math.max(1,Math.ceil(10*v*1.35/4))*.4
  let ry=axis(3,0,peak(Math.max(...rain.slice(1)))),ty=axis(3,0,peak(tot),true)
- const mid=j=>X(hs[j]-step/2)
+ const mid=j=>X(hs[j])
  if(tot<.1)font((L+R)/2,(B[3][0]+B[3][1])/2,tot===0?'No Rain':'No precipitation ≥ 0.1 mm',16,ocean,'center')
  else{
  if(short){

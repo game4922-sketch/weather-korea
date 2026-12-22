@@ -172,6 +172,7 @@ def draw(d):
   with Image.open(p) as im:im.verify()
  assert len(list(out.glob('*-*.png')))==4
  makewt(range(0,85,3))
+ (out/'rain-v1').touch()
  (out/'ready').write_text(dt.datetime.now(dt.timezone(dt.timedelta(hours=9))).strftime('%m/%d %H:%M'))
 def supplement():
  dest=pointdir()
@@ -195,6 +196,23 @@ def supplement():
  for f in dest.glob('*.new'):f.replace(f.with_suffix('.bin'))
  meta['rows'].extend(tasks)
  (dest/'meta.json').write_text(json.dumps(meta,separators=(',',':')))
+def refresh_rain(folder):
+ points=folder/'points'
+ if not (points/'meta.json').exists() or (folder/'rain-v1').exists():return
+ meta=json.loads((points/'meta.json').read_text())
+ if not any(k=='TotalCloudCover_Sfc' for h,k in meta['rows']):return
+ name,en,lat,lon=stations[0]
+ i,j=round(lat/.15)-212,round(lon/.15)-800
+ vals=np.fromfile(points/f'{i-i%4}-{j-j%4}.bin',dtype='<f4').reshape(16,-1)[i%4*4+j%4]
+ assert len(vals)==len(meta['rows'])
+ d={}
+ for (h,k),v in zip(meta['rows'],vals):
+  d.setdefault(str(h),{})[k]=[float(v),0]
+ src=cache/'rain-point.json'
+ src.write_text(json.dumps(d))
+ for kind in range(3):
+  subprocess.run([sys.executable,root/f'plot{kind}.py',src,folder.name,folder/f'{en}-{kind}.png',name,en,str(lat),str(lon),str(round(lat/.15)*.15),str(round(lon/.15)*.15)],check=True)
+ (folder/'rain-v1').touch()
 def publish():
  import shutil
  if (cache/run/'ready').exists() and not (cache/run/'wt84.png').exists():
@@ -215,6 +233,7 @@ def publish():
  for folder in dirs[:4]:
   if (folder/'points'/'meta.json').exists():
    if folder in dirs[:2]:
+    refresh_rain(folder)
     shutil.copytree(folder/'points',dist/f'points-{folder.name}',dirs_exist_ok=True)
     available.append(folder.name)
    else:shutil.rmtree(folder/'points')

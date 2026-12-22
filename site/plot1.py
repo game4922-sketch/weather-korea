@@ -135,20 +135,28 @@ if 'cape' in globals():
  if max(cape)==0:b.text(.5,.21,'MUCAPE = 0 J/kg',ha='center',transform=b.transAxes,color='#902323')
 else:b.set_yticks([])
 a=axs[3];b=second(3);side(3,'3h precip (mm)','Total (mm)')
-a.set_ylim(min(0,np.nanmin([rain,sf,cp])*1.2),max(.1,np.nanmax([rain,sf,cp])*1.28));a.yaxis.set_major_locator(MaxNLocator(nbins=4))
-b.set_ylim(0,max(.1,total.max()*1.3))
-if total[-1]<.08:a.set_yticks(np.linspace(0,.1,6));b.set_yticks(np.linspace(0,.1,6))
-if total[-1]==0:
- a.grid(False,which='both');a.set_yticks([0,1]);b.set_yticks([0,1])
- a.text(.5,.5,'No Rain',color='blue',transform=a.transAxes,ha='center',va='center',fontsize=14)
+amount=rain
+period=3
+wet=amount>=.1
+def rain_axis(ax,peak):
+ tick=max(1,int(np.ceil(peak*1.35*10/4)))/10
+ ax.set_ylim(0,4*tick)
+ ax.set_yticks(np.arange(5)*tick,labels=[f'{j*tick:.1f}' for j in range(5)])
+rain_axis(a,np.nanmax(amount));rain_axis(b,total[-1])
+if not wet.any() and total[-1]<.1:
+ a.text(.5,.5,'No Rain' if total[-1]==0 else 'No precipitation ≥ 0.1 mm',transform=a.transAxes,ha='center',va='center',color='blue',fontsize=12)
 else:
- for shift,series,color,lab in [(-1,sf,'#ff9700','SF'),(0,cp,'#24bfe6','CP'),(1,rain,'#6552c8','TP')]:
-  a.bar(x[1:]-1.5+shift,series[1:],width=.95,color=color,edgecolor='#202088',linewidth=.55,label=lab)
- a.legend(loc='upper left',fontsize=8,labelspacing=.05,borderpad=.22,handlelength=.9,edgecolor='black',fancybox=False)
- if total[-1]<.1:a.text(.48,.72,'Total < 0.1 mm',ha='center',transform=a.transAxes,color='blue',fontsize=13)
- line(b,total,'green','red');nums(b,np.where((np.nan_to_num(rain)>=.001)|(x==84),total,np.nan),'.3f',zero=True)
- for h,r in zip(x,rain):
-  if r>=.00001:a.text(h-.5,0,f'{r:.3f}' if r>=.001 else '<.001',va='top',ha='center',fontsize=7)
+ for shift,series,color,lab in [(-1,sf,'#ff9700','SF'),(1,cp,'#24bfe6','CP'),(0,amount,'#6552c8','TP')]:
+  shown=wet&(series>=.1)
+  a.bar(x[shown]-period/2+shift*period*.29,series[shown],width=period*.27,color=color,edgecolor='#202088',linewidth=.5,label=lab)
+ if wet.any():a.legend(loc='upper left',fontsize=7,labelspacing=.05,borderpad=.18,handlelength=.7,edgecolor='black',fancybox=False)
+ b.plot(x,np.where(total>=.1,total,np.nan),color='green',lw=1.3)
+ for j in range(1,len(x)):
+  if wet[j]:
+   a.text(x[j]-period/2,0,f'{amount[j]:.1f}',va='top',ha='center',fontsize=6.6 if period==6 else 7.5,clip_on=False)
+  if total[j]>=.1 and (wet[j] or j==len(x)-1 and not wet[j-1]):
+   b.plot(x[j],total[j],'o',ms=3,color='red',clip_on=False)
+   b.annotate(f'{total[j]:.1f}',(x[j],total[j]),xytext=(0,5 if j%2 or period!=6 else 11),textcoords='offset points',ha='center',va='bottom',fontsize=7,color='#932222',bbox=dict(fc='white',ec='none',alpha=.8,pad=.1))
 a=axs[4];b=second(4);side(4,'Sfc wind (m/s)','Gust (m/s)')
 a.set_ylim(0,np.ceil(max(max(gust)*1.45,max(speed)*1.7)));a.yaxis.set_major_locator(MaxNLocator(nbins=5,integer=True))
 b.set_ylim(0,a.get_ylim()[1]);line(b,gust,"green","magenta","#fffba3");nums(b,gust);a.set_zorder(2);a.patch.set_visible(False)

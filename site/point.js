@@ -225,7 +225,7 @@ function meteogram(step,end,W){
  const max=(v,f=1)=>Math.max(1,Math.ceil(Math.max(...v.filter(Number.isFinite))*f))
  function axis(i,lo,hi,right=false,col=right?'#9d2424':short?ocean:black){
  let [t,d]=B[i],get=v=>d-(d-t)*(v-lo)/(hi-lo)
- for(let n=0;n<=4;n++){let v=lo+(hi-lo)*n/4; font(right?R+5:L-5,get(v),+v.toFixed(hi-lo<5?2:1),11,col,right?'left':'right')}
+ for(let n=0;n<=4;n++){let v=lo+(hi-lo)*n/4; font(right?R+5:L-5,get(v),i===3||i===4&&short&&right?v.toFixed(1):+v.toFixed(hi-lo<5?2:1),11,col,right?'left':'right')}
  return get
  }
  function curve(i,vals,fy,col=ocean,fill='',labels='',dec=1,every=1){
@@ -262,23 +262,34 @@ function meteogram(step,end,W){
  if(max(cape)===1&&cape.every(v=>v===0))font((L+R)/2,864,'MUCAPE = 0 J/kg',12,'#942626','center')
  }
  title(3,short?'1시간 강수량 (mm)':step+'h precip (mm)',short?'비 (청색)   눈 (주황)   어는 비 (자홍)   얼음싸라기 (보라)      누적강수량 (mm)':'Total (mm)')
- let ry=axis(3,0,tot>0&&tot<.1?.1:max(rain,1.3)),ty=axis(3,0,tot>0&&tot<.1?.1:max(total,1.3),true)
- if(tot===0)font((L+R)/2,(B[3][0]+B[3][1])/2,'No Rain',18,ocean,'center')
+ const wet=rain.map(v=>v>=.1),peak=v=>Math.max(1,Math.ceil(10*v*1.35/4))*.4
+ let ry=axis(3,0,peak(Math.max(...rain.slice(1)))),ty=axis(3,0,peak(tot),true)
+ const mid=j=>X(hs[j]-step/2)
+ if(tot<.1)font((L+R)/2,(B[3][0]+B[3][1])/2,tot===0?'No Rain':'No precipitation ≥ 0.1 mm',16,ocean,'center')
  else{
  if(short){
  let base=hs.map(()=>0)
- ;['Rain','Snow','FreezingRain','IcePellets'].forEach((k,j)=>bars(arr(k+'-Accum1h_Sfc'),ry,['#1970d6','#ef8a0a','#bd238c','#7045ac'][j],0,18,base))
+ ;['Rain','Snow','FreezingRain','IcePellets'].forEach((k,j)=>bars(arr(k+'-Accum1h_Sfc').map((v,n)=>wet[n]?v:0),ry,['#1970d6','#ef8a0a','#bd238c','#7045ac'][j],0,18,base))
  }else{
  let cp=arr('ConvectivePrecip-Accum_Sfc');cp[0]=0
- bars(snow,ry,'#ff9700',-5,5);bars(cp.map((v,j)=>v-cp[j-1]),ry,'#24bfe6',0,5);bars(rain,ry,'#6552c8',5,5)
+ const visible=vals=>vals.map((v,j)=>wet[j]&&v>=.1?v:0)
+ bars(visible(snow),ry,'#ff9700',-5,5);bars(visible(cp.map((v,j)=>v-cp[j-1])),ry,'#24bfe6',5,5);bars(visible(rain),ry,'#6552c8',0,5)
  font(L+5,917,'■ SF',11,'#d37900');font(L+5,930,'■ CP',11,'#119cb5');font(L+5,943,'■ TP',11,'#6552c8')
- rain.forEach((v,j)=>{if(v>.0001)font(X(hs[j]-step/2),1010,v<.001?'<.001':+v.toFixed(3),10,black,'center')})
  }
- curve(3,total,ty,grass);total.forEach((v,j)=>{if((rain[j]>.0001||j===hs.length-1)&&v>0)font(X(hs[j]),ty(v)-8,v<.001?'<.001':+v.toFixed(3),10,'#982424','center')})}
+ const width=(R-L)*step/end-1
+ line(total.map((v,j)=>[X(hs[j]),v>=.1?ty(v):NaN]),grass,1.8)
+ total.forEach((v,j)=>{
+ if(wet[j])font(mid(j),B[3][1]+7,rain[j].toFixed(1),10,black,'center',false,false,width)
+ if(v>=.1&&(wet[j]||j===hs.length-1&&!wet[j-1])){
+ let x=X(hs[j]),y=ty(v),base=y-(j%2||step!==6?9:18)
+ c.beginPath();c.arc(x,y,2.3,0,7);c.fillStyle=scarlet;c.fill()
+ rect(x-width/2,base-5,width,10,'#ffffffdc')
+ font(x,base,v.toFixed(1),10,'#982424','center',false,false,width)
+ }})}
  if(short){
  title(4,'적설 깊이 (cm)','1시간 강설 수분량 (mm)')
  let dep=arr('SnowDepth_Sfc').map(v=>100*v)
- curve(4,dep,axis(4,0,max(dep,1.2)));bars(snow,axis(4,0,max(snow,1.2),true),'#e07808',0,18)
+ curve(4,dep,axis(4,0,max(dep,1.2)));bars(snow.map(v=>v>=.1?v:0),axis(4,0,peak(Math.max(...snow.slice(1))),true),'#e07808',0,18)
  if(dep.every(v=>v===0)&&snow.slice(1).every(v=>v===0))font(680,1096,'강설 없음  /  적설 깊이 0 cm',16,ocean,'center')}
  let n=short?5:4,u=arr('WindU_AGL-10m'),v=arr('WindV_AGL-10m'),wind=u.map((a,j)=>Math.hypot(a,v[j])),hi=Math.max(max(gust,1.55),max(wind,1.7))
  title(n,short?'10m 풍속 (m/s)':'Sfc wind (m/s)',short?'돌풍 (m/s)    바람깃 (kt)':'Gust (m/s)')

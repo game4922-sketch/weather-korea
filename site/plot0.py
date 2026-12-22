@@ -124,19 +124,33 @@ a,b=twin(1,(0,105));a.set_ylim(np.floor(min(msl))-3,np.ceil(max(msl))+1)
 line(a,msl);line(b,rh,green,'#fff698');labels(a,msl,base=True,every=2);labels(b,rh,'.0f','#942727')
 a,b=twin(2,(0,np.ceil(max(pbl)*1.25/100)*100));a.set_ylim(0,105)
 line(a,cloud);line(b,pbl,green,'#ceefb3');labels(b,pbl,'.0f','#7d2727',every=2)
-a,b=twin(3,(0,max(1,total[-1]*1.25)));a.set_ylim(0,max(1,np.nanmax(prec)*1.2))
-if total[-1]==0:
- a.text(.5,.5,'No Rain    /    강수 없음   (0 mm)',transform=a.transAxes,ha='center',va='center',color=blue,fontsize=13,backgroundcolor='white')
+a,b=twin(3,(0,1))
+amount=prec
+period=1
+wet=amount>=.1
+def rain_axis(ax,peak):
+ tick=max(1,int(np.ceil(peak*1.35*10/4)))/10
+ ax.set_ylim(0,4*tick)
+ ax.set_yticks(np.arange(5)*tick,labels=[f'{j*tick:.1f}' for j in range(5)])
+rain_axis(a,np.nanmax(amount));rain_axis(b,total[-1])
+if not wet.any() and total[-1]<.1:
+ a.text(.5,.5,'No Rain' if total[-1]==0 else 'No precipitation ≥ 0.1 mm',transform=a.transAxes,ha='center',va='center',color='blue',fontsize=12)
 else:
- acc=np.zeros(48)
- for q,c in zip([rain,snow,fz,ice],['#1970d6','#e07808','#bc2190','#7045ac']):
-  a.bar(x[1:]-.5,q[1:],bottom=acc,width=.78,color=c);acc+=q[1:]
- line(b,total,green)
+ acc=np.zeros(len(x))
+ for q,col in zip([rain,snow,fz,ice],['#1970d6','#e07808','#bc2190','#7045ac']):
+  a.bar(x[wet]-.5,q[wet],bottom=acc[wet],width=.78,color=col);acc[wet]+=q[wet]
+ b.plot(x,np.where(total>=.1,total,np.nan),color='green',lw=1.3)
+ for j in range(1,len(x)):
+  if wet[j]:
+   a.text(x[j]-period/2,0,f'{amount[j]:.1f}',va='top',ha='center',fontsize=6.6 if period==6 else 7.5,clip_on=False)
+  if total[j]>=.1 and (wet[j] or j==len(x)-1 and not wet[j-1]):
+   b.plot(x[j],total[j],'o',ms=3,color='red',clip_on=False)
+   b.annotate(f'{total[j]:.1f}',(x[j],total[j]),xytext=(0,5 if j%2 or period!=6 else 11),textcoords='offset points',ha='center',va='bottom',fontsize=7,color='#932222',bbox=dict(fc='white',ec='none',alpha=.8,pad=.1))
 a,b=twin(4,(0,max(1,np.nanmax(snow)*1.25)),'#cb6400');a.set_ylim(0,max(1,max(depth)*1.25))
 if not max(depth) and not np.nanmax(snow):
  a.text(.5,.5,'강설 없음    /    적설 깊이   0 cm',transform=a.transAxes,ha='center',va='center',color=blue,fontsize=13,backgroundcolor='white')
 else:
- line(a,depth);b.bar(x[1:]-.5,snow[1:],color='#e07808')
+ line(a,depth);b.bar(x[snow>=.1]-.5,snow[snow>=.1],color='#e07808');rain_axis(b,np.nanmax(snow))
 hi=np.ceil(max(gust)*1.6)
 a,b=twin(5,(0,hi));a.set_ylim(0,hi)
 line(a,speed,blue,'#9aeaea');line(b,gust,green,'#fff698');labels(a,speed,base=True,every=2);labels(b,gust,c='#882222')

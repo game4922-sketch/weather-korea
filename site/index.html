@@ -2,9 +2,19 @@
 <style>
 *{box-sizing:border-box}body{margin:0;background:#e9eef2;color:#183449;font:14px/1.45 system-ui,'Malgun Gothic',sans-serif}header{background:#102e47;color:white}header div,main{max-width:1140px;margin:auto}header div,nav,.line,.tools{display:flex;align-items:center;gap:8px}header div{padding:13px 15px;font-size:19px;font-weight:bold}header b{color:#63e3d1;font-size:14px}small{font-size:12px;font-weight:400;margin-left:auto}button,a,select{font:inherit;color:inherit;background:white;padding:8px 12px;border:1px solid #cedbe4;border-radius:6px;text-decoration:none;cursor:pointer;min-height:38px;font-weight:600}button:hover,a:hover{color:#006c78;border-color:#118488}nav{padding:12px 0;gap:4px}nav button{flex:1;white-space:nowrap}button.on{background:#066c77;color:white;border-color:#066c77}section{background:white;border:1px solid #cedbe4;border-radius:10px 10px 0 0;padding:12px}.line,.tools{flex-wrap:wrap}.tools{padding-top:10px;gap:5px}label{display:flex;align-items:center;gap:6px;font-size:13px}#period{font-size:13px;font-weight:600;color:#315a70;margin-right:auto}.line a{color:#006f75;margin-left:auto}#box{overflow:auto;background:#d6e0e6;text-align:center;max-height:calc(100dvh - 92px);overscroll-behavior:auto;position:relative;scrollbar-width:thin}#sheet{display:block;width:100%;margin:auto;cursor:zoom-in}#frame{display:none;position:relative;overflow:hidden;margin:auto;width:100%}#cut{display:block;position:absolute}#legend{width:100%;display:none}footer{padding:12px;color:#526b7b;font-size:12px}footer a{padding:0;border:none;background:none;text-decoration:underline}#error{color:#aa3300}body.big header,body.big nav,body.big .line,body.big footer{display:none}body.big main{max-width:none}body.big #box{max-height:calc(100dvh - 76px)}body.big .tools{padding:0}button:disabled{opacity:.4}#panel[hidden],#point[hidden]{display:none}#panel{display:flex;gap:4px}#panel button{padding:5px 9px}
 @media(max-width:700px){nav{padding:6px 3px;gap:3px}nav button{font-size:12px;padding:6px 2px}select,button,a{font-size:12px;padding:6px}section{padding:7px}header div{padding:10px;font-size:16px}small{font-size:10px}.tools{padding-top:6px}#period{flex-basis:100%;font-size:12px}.line{gap:4px}label{font-size:11px;gap:2px}#box{max-height:80dvh}.line a{margin:0 0 0 auto}#panel{width:100%}#slot{flex:1}body.big #box{max-height:calc(100dvh - 145px)}}
+nav button:last-child{flex:.58}
+body.wt #box{background:white;max-height:none}
+body.wt #sheet{max-width:calc((100dvh - 235px)*1.3636)}
+body.wt.big #sheet{max-width:calc((100dvh - 110px)*1.3636)}
+body.wt.zoomed #sheet{max-width:none}
+body.wt.zoomed #box{max-height:78dvh}
+body.wt #panel{flex-wrap:wrap}
+body.wt #slot{min-width:145px}
+@media(max-width:390px){nav button{font-size:11px;padding-inline:0}nav button:last-child{flex:.48}}
+@media(max-height:500px){body.wt #sheet{max-width:100%}}
 </style>
 <header><div>기상마루 <b>GDPS 0.15°</b><small id="updated"></small></div></header>
-<main><nav><button>초단기 48h</button><button>단기 84h</button><button>장기 240h</button><button>3시간 강수</button></nav>
+<main><nav><button>초단기 48h</button><button>단기 84h</button><button>장기 240h</button><button>3시간 강수</button><button>WT</button></nav>
 <section><div class="line"><label id="point">지점<select id="city"></select></label><label>초기<select id="run"></select></label><a id="save" download>↓ PNG 저장</a></div>
 <div class="tools"><span id="period"></span><div id="panel" hidden><button id="all">전체 28장</button><button id="back" aria-label="이전 시간">◀</button><select id="slot" aria-label="3시간 구간"></select><button id="next" aria-label="다음 시간">▶</button><button id="play">재생</button></div>
 <button id="out" aria-label="축소">−</button><button id="fit">폭 맞춤</button><button id="in" aria-label="확대">＋</button><button id="full">크게 보기</button></div><div id="error" role="status"></div></section>
@@ -15,7 +25,7 @@ const $=id=>document.getElementById(id),tabs=[...document.querySelectorAll('nav 
 let list=[],mode=1,rec,scale=1,slot=-1,timer
 function kst(h){let r=rec.run;return new Date(Date.UTC(+r.slice(0,4),r.slice(4,6)-1,+r.slice(6,8),+r.slice(8)+9+h)).toISOString().slice(5,16).replace('T',' ').replace('-','/')}
 function reset(){clearInterval(timer);timer=null;$('play').textContent='재생'}
-function zoom(z){scale=Math.min(5,Math.max(1,z));$('sheet').style.width=$('frame').style.width=scale*100+'%';$('fit').textContent=scale==1?'폭 맞춤':Math.round(scale*100)+'%';if(scale==1)$('box').scrollTo(0,0)}
+function zoom(z){document.body.classList.toggle("zoomed",z>1);scale=Math.min(5,Math.max(1,z));$('sheet').style.width=$('frame').style.width=scale*100+'%';$('fit').textContent=scale==1?'폭 맞춤':Math.round(scale*100)+'%';if(scale==1)$('box').scrollTo(0,0)}
 function show(j){
  slot=j<0?-1:j%28;let one=mode===3&&slot>=0
  $('sheet').style.display=one?'none':'block';$('frame').style.display=one?'block':'none'
@@ -28,7 +38,46 @@ function show(j){
   Object.assign($('cut').style,{width:1340/324*100+'%',left:-x/324*100+'%',top:-y/313*100+'%'})
  }
 }
+let seq=0,wtIndex=0,wtRows=[],playing=false
+function halt(){
+ playing=false;clearTimeout(timer);timer=null;$('play').textContent='재생'
+}
+async function wtShow(i){
+ const id=++seq
+ wtIndex=(i+wtRows.length)%wtRows.length
+ const row=wtRows[wtIndex],img=new Image()
+ $('slot').value=wtIndex;$('error').textContent='불러오는 중…'
+ $('sheet').style.visibility='hidden';$('save').removeAttribute('href')
+ img.src=row.file
+ try{await img.decode()}catch{
+  if(id===seq){halt();$('error').textContent='수신 실패 · 다시 시각을 선택해 주세요.'}
+  return
+ }
+ if(id!==seq)return
+ rec=row
+ $('sheet').src=$('save').href=row.file;$('save').download=row.file
+ $('sheet').style.visibility='visible'
+ $('period').textContent=kst(row.h)+' KST  (+'+row.h+'h)'
+ $('sheet').alt='WT 700 500 300 / 1000 925 850 hPa '+$('period').textContent
+ $('error').textContent=''
+ if(playing)timer=setTimeout(()=>wtShow(wtIndex+1),1350)
+}
 function render(){
+ const prev=wtRows[wtIndex]?.h||0
+ seq++;halt();zoom(1)
+ $('sheet').style.visibility='visible'
+ document.body.classList.toggle('wt',mode===4)
+ $('all').hidden=mode===4
+ if(mode===4){
+  wtRows=list.filter(q=>q.kind===4&&q.run===$('run').value).sort((a,b)=>a.h-b.h)
+  rec=wtRows[0]
+  $('sheet').style.display='block';$('frame').style.display='none'
+  $('updated').textContent='초기 '+rec.run.slice(4,6)+'/'+rec.run.slice(6,8)+' '+rec.run.slice(8)+'Z'
+  $('desc').textContent='위 700 · 500 · 300 / 아래 1000 · 925 · 850 hPa ｜ 지도를 눌러 확대 ｜ 등온선 1℃ · 황색 습수 0~4℃'
+  $('slot').replaceChildren(...wtRows.map((q,i)=>new Option(kst(q.h)+' (+'+q.h+'h)',i)))
+  return wtShow(Math.max(0,wtRows.findIndex(q=>q.h===prev)))
+ }
+
  reset();rec=list.find(q=>q.kind===mode&&q.run===$('run').value&&(mode===3||q.city===$('city').value))
  if(!rec)return
  $('sheet').alt=tabs[mode].textContent+' '+(rec.city||'한반도')+' '+rec.run+' UTC'
@@ -41,11 +90,11 @@ function render(){
 }
 function select(i,keep=false){
  mode=i;tabs.forEach((b,n)=>{b.classList.toggle('on',n===i);b.setAttribute('aria-pressed',n===i)})
- $('point').hidden=i===3;$('panel').hidden=i!==3
+ $('point').hidden=i>=3;$('panel').hidden=i<3
  let rows=list.filter(q=>q.kind===i),old=$('run').value,city=$('city').value
  $('city').replaceChildren(...[...new Set(rows.map(q=>q.city))].map(n=>new Option(n,n)))
  if(rows.some(q=>q.city===city))$('city').value=city
- let runs=rows.filter(q=>i===3||q.city===$('city').value).map(q=>q.run).sort().reverse()
+ let runs=[...new Set(rows.filter(q=>i===3||q.city===$('city').value).map(q=>q.run))].sort().reverse()
  $('run').replaceChildren(...runs.map(r=>new Option(r.slice(0,4)+'.'+r.slice(4,6)+'.'+r.slice(6,8)+' '+r.slice(8)+'Z',r)))
  if(keep&&runs.includes(old))$('run').value=old
  render()
@@ -53,13 +102,20 @@ function select(i,keep=false){
 tabs.forEach((b,i)=>b.onclick=()=>select(i,true))
 $('city').onchange=()=>select(mode,true);$('run').onchange=render
 $('in').onclick=()=>zoom(scale+.5);$('out').onclick=()=>zoom(scale-.5);$('fit').onclick=()=>zoom(1)
-$('sheet').onclick=e=>{let x=e.offsetX/scale,y=e.offsetY/scale;zoom(scale>1?1:2.5);if(scale>1)$('box').scrollTo(x*scale-$('box').clientWidth/2,y*scale-$('box').clientHeight/2)}
+$('sheet').onclick=e=>{if(mode===4){
+ const r=e.target.getBoundingClientRect(),col=Math.floor(3*(e.clientX-r.left)/r.width),row=Math.floor(2*(e.clientY-r.top)/r.height)
+ zoom(scale===1?3:1)
+ if(scale===3)$('box').scrollTo(col*$('box').clientWidth,row*$('sheet').clientHeight/2)
+ return
+ }
+ let x=e.offsetX/scale,y=e.offsetY/scale;zoom(scale>1?1:2.5);if(scale>1)$('box').scrollTo(x*scale-$('box').clientWidth/2,y*scale-$('box').clientHeight/2)}
 $('full').onclick=()=>{$('full').textContent=document.body.classList.toggle('big')?'돌아가기':'크게 보기';window.scrollTo(0,0)}
-$('slot').onchange=e=>{reset();show(+e.target.value)}
-$('back').onclick=()=>{reset();show(slot<1?27:slot-1)}
-$('next').onclick=()=>{reset();show(slot+1)}
+$('slot').onchange=e=>{if(mode===4){halt();return wtShow(+e.target.value)}reset();show(+e.target.value)}
+$('back').onclick=()=>{if(mode===4){halt();return wtShow(wtIndex-1)}reset();show(slot<1?27:slot-1)}
+$('next').onclick=()=>{if(mode===4){halt();return wtShow(wtIndex+1)}reset();show(slot+1)}
 $('all').onclick=()=>{reset();zoom(1);show(-1)}
-$('play').onclick=()=>{if(timer)return reset();zoom(1);if(slot<0)show(0);$('play').textContent='정지';timer=setInterval(()=>show(slot+1),1150)}
+$('play').onclick=()=>{if(mode===4){if(playing)return halt();playing=true;$('play').textContent='정지';return wtShow(wtIndex+1)}
+ if(timer)return reset();zoom(1);if(slot<0)show(0);$('play').textContent='정지';timer=setInterval(()=>show(slot+1),1150)}
 $('sheet').onerror=()=>$('error').textContent='이미지 수신 실패 · 새로고침해 주세요.'
 async function start(){
  list=await (await fetch('images.json',{cache:'no-store'})).json()

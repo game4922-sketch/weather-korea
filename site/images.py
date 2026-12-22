@@ -16,6 +16,8 @@ levels=[250,300,400,500,600,700,800,850,925,950,1000]
 surface='AirTemp_AGL-2m DewPoint_AGL-2m Pressure_Sfc Pressure_MSL WindU_AGL-10m WindV_AGL-10m WindGust_AGL-10m'.split()
 upper=[f'{k}_IsbL-{p:04}' for p in levels for k in ['AirTemp','WindU','WindV','DewPointDepression']]
 maps=['Pressure_MSL']+[k+'-Accum3h_Sfc' for k in ['Precip','Snow','Rain','IcePellets','FreezingRain']]
+wtlevels=[700,500,300,1000,925,850]
+wtkeys={f'{k}_IsbL-{l:04}':(l,k) for k in ['AirTemp','WindU','WindV','DewPointDepression','GeopotentialHeight'] for l in wtlevels}
 def fields(h):
  ks=set()
  if h<=48:
@@ -28,6 +30,7 @@ def fields(h):
    for n in (3,6):
     if (n==3 and h<=84) or (n==6 and h%6==0):ks.update(f'{v}-Accum{n}h_Sfc' for v in ('Precip','Snow'))
  if 6<=h<=87 and h%3==0:ks.update(maps)
+ if h<=84 and h%3==0:ks.update(wtkeys)
  return sorted(ks)
 def fetch(task):
  h,k=task
@@ -39,11 +42,11 @@ def fetch(task):
   base=['https://dd.weather.gc.ca/today',f'https://hpfx.collab.science.gc.ca/{run[:8]}/WXO-DD'][(attempt+int(old))%2]
   url=f'{base}/model_gdps/15km/{run[8:]}/{h:03}/{nm}'
   tmp=dst.with_suffix('.part')
-  if not subprocess.run(['curl','-fsSL','--max-time','100',url,'-o',str(tmp)]).returncode:
+  if not subprocess.run(['curl','-fsSL','--connect-timeout','8','--max-time','28',url,'-o',str(tmp)]).returncode:
    with tmp.open('rb') as f:
     if f.read(4)==b'GRIB':
      f.seek(-4,2)
-     if f.read()==b'7777':tmp.replace(dst);return dst
+     if f.read()==b'7777':f.close();tmp.replace(dst);return dst
   if attempt<3:time.sleep([1,20,60][attempt])
  raise RuntimeError(nm)
 def decode(task,path):
@@ -62,6 +65,13 @@ def decode(task,path):
    if k.startswith(('AirTemp_','DewPoint_')):assert get('units')=='K'
    if k.startswith(('WindU_','WindV_','WindGust_')):assert get('units')=='m s**-1'
    arr=ec.codes_get_values(g).reshape(1201,2400)
+   if k in wtkeys and h<=84 and h%3==0:
+    level,key=wtkeys[k]
+    assert get('level')==level and get('typeOfLevel')=='isobaricInhPa'
+    if key=='GeopotentialHeight':assert get('units')=='gpm'
+    patch=arr[800:900,760:920].astype('float32')
+    assert np.isfinite(patch).all() and not (patch==get('missingValue')).any()
+    np.save(cache/f'{run}-{h}-{level}-{key}.npy',patch)
    vals=[float(arr[round((lat+90)/.15),round(lon/.15)]) for _,_,lat,lon in stations]
    assert all(np.isfinite(v) and v!=get('missingValue') for v in vals)
    if k in maps and h%3==0 and 6<=h<=87:
@@ -70,6 +80,27 @@ def decode(task,path):
     np.save(cache/f'{run}-{h}-{k}.npy',a)
    return vals,step
   finally:ec.codes_release(g)
+def pack(h):
+ for l in wtlevels:
+  path=cache/f'{run}-{h}-{l}.npz'
+  parts={key:cache/f'{run}-{h}-{l}-{key}.npy' for level,key in wtkeys.values() if level==l}
+  np.savez(path,**{key:np.load(f) for key,f in parts.items()})
+  for f in parts.values():f.unlink()
+def makewt(hours):
+ out=cache/run
+ missing=[h for h in hours if not (out/f'wt{h}.png').exists()]
+ if missing:
+  subprocess.run([sys.executable,root/'wtplot.py',cache,run,*map(str,missing)],check=True)
+def backfill(hours):
+ for h in hours:
+  if (cache/run/f'wt{h}.png').exists() or all((cache/f'{run}-{h}-{l}.npz').exists() for l in wtlevels):continue
+  tasks=[(h,k) for k in wtkeys]
+  with cf.ThreadPoolExecutor(6) as pool:
+   for task,path in zip(tasks,pool.map(fetch,tasks)):
+    decode(task,path);path.unlink()
+  pack(h)
+  print('WT input',h,flush=True)
+ makewt(hours)
 def collect():
  db=cache/(run+'.json')
  d=json.loads(db.read_text()) if db.exists() else {}
@@ -80,6 +111,7 @@ def collect():
    for task,path in zip(tasks,pool.map(fetch,tasks)):
     d[str(h)][task[1]]=decode(task,path)
     path.unlink()
+  if h<=84 and h%3==0:pack(h)
   temp=db.with_suffix('.tmp');temp.write_text(json.dumps(d));temp.replace(db)
   print(run,h,flush=True)
  return d
@@ -95,31 +127,43 @@ def draw(d):
   src.write_text(json.dumps({h:{k:[v[i],s] for k,(v,s) in row.items()} for h,row in d.items()}))
   for kind in range(3):
    subprocess.run([sys.executable,root/f'plot{kind}.py',src,run,out/f'{en}-{kind}.png',name,en,str(lat),str(lon),str(round(lat/.15)*.15),str(round(lon/.15)*.15)],check=True)
- for p in out.glob('*.png'):
+ for p in out.glob('*-*.png'):
   with Image.open(p) as im:im.verify()
- assert len(list(out.glob('*.png')))==10
+ assert len(list(out.glob('*-*.png')))==10
+ makewt(range(0,85,3))
  (out/'ready').write_text(dt.datetime.now(dt.timezone(dt.timedelta(hours=9))).strftime('%m/%d %H:%M'))
 def publish():
  import shutil
+ if (cache/run/'ready').exists() and not (cache/run/'wt84.png').exists():
+  backfill(range(0,85,3))
  dist=Path('public');dist.mkdir(exist_ok=True)
  for n in ['index.html','manifest.webmanifest','icon192.png','icon512.png','sw.js']:shutil.copyfile(site/n,dist/n)
  rows=json.loads((site/'images.json').read_text())
  for row in rows:shutil.copyfile(site/row['file'],dist/row['file'])
  dirs=sorted([p for p in cache.iterdir() if p.is_dir() and (p/'ready').exists()],reverse=True)
  for folder in dirs[:4]:
-  for p in sorted(folder.glob('*.png'),key=lambda p:(not p.name.startswith('Gyeryong'),p.name)):
+  for p in sorted(folder.glob('*-*.png'),key=lambda p:(not p.name.startswith('Gyeryong'),p.name)):
    en,kind=p.stem.split('-');city=next((s[0] for s in stations if s[1]==en),'')
    name=folder.name+'-'+p.name
    shutil.copyfile(p,dist/name)
    rows.append(dict(run=folder.name,city=city,kind=int(kind),file=name,updated=(folder/'ready').read_text()))
+  if folder in dirs[:2] and all((folder/f'wt{h}.png').exists() for h in range(0,85,3)):
+   for h in range(0,85,3):
+    name=f'{folder.name}-wt{h}.png'
+    shutil.copyfile(folder/f'wt{h}.png',dist/name)
+    rows.append(dict(run=folder.name,city='',kind=4,h=h,file=name,updated=(folder/'ready').read_text()))
+  elif folder not in dirs[:2]:
+   for f in folder.glob('wt*.png'):f.unlink()
  (dist/'images.json').write_text(json.dumps(rows,ensure_ascii=False),encoding='utf8')
  for p in dirs[4:]:
   if re.fullmatch(r'\d{10}',p.name):
    for file in p.glob('*.png'):file.unlink()
    (p/'ready').unlink()
+ for p in cache.glob('*.npz'):p.unlink()
  for p in cache.glob('*.npy'):p.unlink()
  for p in cache.glob('*.json'):p.unlink()
 if __name__=='__main__':
  if not (cache/run/'ready').exists():draw(collect())
  publish()
+
 

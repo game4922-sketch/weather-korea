@@ -224,6 +224,13 @@ def publish():
  for n in ['index.html','manifest.webmanifest','icon192.png','icon512.png','sw.js']:shutil.copyfile(site/n,dist/n)
  for name in ['point.js','places.json']:
   if (site/name).exists():shutil.copyfile(site/name,dist/name)
+ # Refresh cached chart code whenever its contents change.
+ import hashlib
+ js=dist/'point.js'
+ if js.exists():
+  version=hashlib.sha256(js.read_bytes()).hexdigest()[:12]
+  page=dist/'index.html'
+  page.write_text(page.read_text(encoding='utf8').replace('src="point.js"',f'src="point.js?v={version}"'),encoding='utf8')
  available=[]
  rows=json.loads((site/'images.json').read_text())
  for row in rows:

@@ -142,7 +142,8 @@ def rain_axis(ax,peak):
  tick=max(1,int(np.ceil(peak*1.35*10/4)))/10
  ax.set_ylim(0,4*tick)
  ax.set_yticks(np.arange(5)*tick,labels=[f'{j*tick:.1f}' for j in range(5)])
-rain_axis(a,np.nanmax(amount));rain_axis(b,total[-1])
+rain_peak=max(np.nanmax(amount),np.nanmax(total))
+for ax in (a,b): rain_axis(ax,rain_peak)
 if not wet.any() and total[-1]<.1:
  a.text(.5,.5,'No Rain' if total[-1]==0 else 'No precipitation ≥ 0.1 mm',transform=a.transAxes,ha='center',va='center',color='blue',fontsize=12)
 else:

@@ -172,7 +172,7 @@ def draw(d):
   with Image.open(p) as im:im.verify()
  assert len(list(out.glob('*-*.png')))==4
  makewt(range(0,85,3))
- (out/'rain-v2').touch()
+ (out/'rain-v3').touch()
  (out/'ready').write_text(dt.datetime.now(dt.timezone(dt.timedelta(hours=9))).strftime('%m/%d %H:%M'))
 def supplement():
  dest=pointdir()
@@ -198,7 +198,7 @@ def supplement():
  (dest/'meta.json').write_text(json.dumps(meta,separators=(',',':')))
 def refresh_rain(folder):
  points=folder/'points'
- if not (points/'meta.json').exists() or (folder/'rain-v2').exists():return
+ if not (points/'meta.json').exists() or (folder/'rain-v3').exists():return
  meta=json.loads((points/'meta.json').read_text())
  if not any(k=='TotalCloudCover_Sfc' for h,k in meta['rows']):return
  name,en,lat,lon=stations[0]
@@ -212,7 +212,7 @@ def refresh_rain(folder):
  src.write_text(json.dumps(d))
  for kind in range(3):
   subprocess.run([sys.executable,root/f'plot{kind}.py',src,folder.name,folder/f'{en}-{kind}.png',name,en,str(lat),str(lon),str(round(lat/.15)*.15),str(round(lon/.15)*.15)],check=True)
- (folder/'rain-v2').touch()
+ (folder/'rain-v3').touch()
 def publish():
  import shutil
  if (cache/run/'ready').exists() and not (cache/run/'wt84.png').exists():

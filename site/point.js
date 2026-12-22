@@ -263,7 +263,7 @@ function meteogram(step,end,W){
  }
  title(3,short?'1시간 강수량 (mm)':step+'h precip (mm)',short?'비 (청색)   눈 (주황)   어는 비 (자홍)   얼음싸라기 (보라)      누적강수량 (mm)':'Total (mm)')
  const wetMask=rain.map(v=>v>=.1),peak=v=>Math.max(1,Math.ceil(10*v*1.35/4))*.4
- let ry=axis(3,0,peak(Math.max(...rain.slice(1)))),ty=axis(3,0,peak(tot),true)
+ const rainTop=peak(Math.max(tot,...rain.slice(1))),ry=axis(3,0,rainTop),ty=axis(3,0,rainTop,true)
  const mid=j=>X(hs[j])
  if(tot<.1)font((L+R)/2,(B[3][0]+B[3][1])/2,tot===0?'No Rain':'No precipitation ≥ 0.1 mm',16,ocean,'center')
  else{

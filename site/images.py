@@ -57,27 +57,56 @@ def tiledata():
  (dest/'meta.json').write_text(json.dumps(dict(run=run,rows=rows,levels=levels,high=high),separators=(',',':')))
 import threading,requests
 client=threading.local()
-def fetch(task):
+class DownloadError(RuntimeError):pass
+
+def fetch(task,attempts=7,offset=0):
  h,k=task
  nm=f'{run[:8]}T{run[8:]}Z_MSC_GDPS_{k}_LatLon0.15_PT{h:03}H.grib2'
  dst=cache/nm
  if dst.exists():return dst
  if not hasattr(client,'session'):client.session=requests.Session()
- for attempt in range(7):
+ for attempt in range(offset,offset+attempts):
   old=now.strftime('%Y%m%d')!=run[:8]
   base=['https://dd.weather.gc.ca/today',f'https://hpfx.collab.science.gc.ca/{run[:8]}/WXO-DD'][(attempt+int(old))%2]
   url=f'{base}/model_gdps/15km/{run[8:]}/{h:03}/{nm}'
   tmp=dst.with_suffix('.part')
+  start=time.monotonic()
   try:
-   with client.session.get(url,timeout=(5,22)) as response:
+   with client.session.get(url,timeout=(15,60)) as response:
     raw=response.content
     if response.status_code==200 and raw.startswith(b'GRIB') and raw.endswith(b'7777'):
      tmp.write_bytes(raw)
      tmp.replace(dst)
      return dst
-  except requests.RequestException:pass
-  if attempt<6:time.sleep([1,2,4,8,18,40][attempt])
- raise RuntimeError(nm)
+    reason=f'HTTP {response.status_code} bytes={len(raw)} type={response.headers.get("Content-Type")} GRIB={raw.startswith(b"GRIB")} end={raw.endswith(b"7777")}'
+  except requests.RequestException as exc:
+   reason=f'{type(exc).__name__}: {str(exc)[:350]}'
+  print(f'GDPS {nm} server={base} attempt={attempt+1}/7 elapsed={time.monotonic()-start:.1f}s {reason}',flush=True)
+  if attempt+1<offset+attempts:time.sleep([1,2,4,8,18,40][attempt])
+ raise DownloadError(nm)
+
+def fetch_batch(pool,tasks):
+ # Keep successful files on disk until the full forecast hour is available.
+ paths={}
+ pending=list(tasks)
+ for offset,count in [(0,3),(3,4)]:
+  missing=[]
+  if offset:
+   print(f'Retrying {len(pending)} missing files only',flush=True)
+   time.sleep(4)
+  jobs={pool.submit(fetch,task,count,offset):task for task in pending}
+  for job in cf.as_completed(jobs):
+   try:paths[jobs[job]]=job.result()
+   except DownloadError:
+    missing.append(jobs[job])
+    if len(missing)>=5:
+     for other in jobs:other.cancel()
+     break
+  if not missing:return [paths[task] for task in tasks]
+  if len(missing)>=5:raise DownloadError(f'At least five unresolved files: {missing[:5]}')
+  pending=missing
+ raise DownloadError(f'Files still unavailable: {pending}')
+
 def decode(task,path):
  h,k=task
  with path.open('rb') as f:
@@ -139,7 +168,7 @@ def backfill(hours):
   if (cache/run/f'wt{h}.png').exists() or all((cache/f'{run}-{h}-{l}.npz').exists() for l in wtlevels):continue
   tasks=[(h,k) for k in wtkeys]
   with cf.ThreadPoolExecutor(6) as pool:
-   for task,path in zip(tasks,pool.map(fetch,tasks)):
+   for task,path in zip(tasks,fetch_batch(pool,tasks)):
     decode(task,path);path.unlink()
   pack(h)
   print('WT input',h,flush=True)
@@ -154,9 +183,12 @@ def collect_tasks(pool,only):
   pointbuf.clear()
   tasks=[(h,k) for k in fields(h) if (not only or needed(h,k)) and k not in d.setdefault(str(h),{})]
   if not tasks:continue
-  for task,path in zip(tasks,pool.map(fetch,tasks)):
-   d[str(h)][task[1]]=decode(task,path)
-   path.unlink()
+  paths=fetch_batch(pool,tasks)
+  for task,path in zip(tasks,paths):
+   try:d[str(h)][task[1]]=decode(task,path)
+   except Exception:
+    path.unlink(missing_ok=True)
+    raise
   if pointbuf:
    part=cache/f'p{run}-{h}.npz'
    if part.exists():
@@ -164,6 +196,7 @@ def collect_tasks(pool,only):
    np.savez(part,**pointbuf)
   if not only and h<=84 and h%3==0:pack(h)
   temp=db.with_suffix('.tmp');temp.write_text(json.dumps(d));temp.replace(db)
+  for path in paths:path.unlink(missing_ok=True)
   print(run,h,flush=True)
  tiledata()
  return d
@@ -295,8 +328,19 @@ def publish():
  for p in cache.glob('*.npz'):p.unlink()
  for p in cache.glob('*.npy'):p.unlink()
  for p in cache.glob('*.json'):p.unlink()
-if __name__=='__main__':
+def produce():
  if not (cache/run/'ready').exists():draw(collect())
  publish()
 
-
+if __name__=='__main__':
+ import traceback
+ for attempt in range(3):
+  try:
+   produce()
+   break
+  except (DownloadError,subprocess.CalledProcessError,ValueError,AssertionError,OSError):
+   if attempt==2:raise
+   traceback.print_exc()
+   delay=(90,240)[attempt]
+   print(f'GDPS {run} retry {attempt+1}/2 in {delay}s; using saved files',flush=True)
+   time.sleep(delay)

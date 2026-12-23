@@ -6,7 +6,7 @@ let kind=1,places,selected='계룡',cacheKey='',fields,levels,high,serial=0,load
 const hours=[...Array.from({length:29},(_,i)=>i*3),...Array.from({length:26},(_,i)=>90+i*6)]
 const stamp=h=>{let r=run.value;return new Date(Date.UTC(+r.slice(0,4),r.slice(4,6)-1,+r.slice(6,8),+r.slice(8)+9+h)).toISOString().slice(5,16).replace('-','/').replace('T',' ')}
 async function get(url,bin=false){let res=await fetch(url,{cache:'no-store'});if(!res.ok)throw Error(url);return bin?res.arrayBuffer():res.json()}
-function clear(){stopSound();$('soundbar').hidden=true;serial++;valid=false;$('pointSave').disabled=true;$('chartwrap').hidden=true;msg.textContent=''}
+function clear(){$('soundbar').hidden=true;serial++;valid=false;$('pointSave').disabled=true;$('chartwrap').hidden=true;msg.textContent=''}
 function choose(row){[selected,lat.value,lon.value]=row;search.value=selected;$('matches').replaceChildren();choices=[];generate()}
 async function find(){
  let q=search.value.trim().replace(/\s/g,'');clear();selected='';choices=[];$('matches').replaceChildren()
@@ -60,7 +60,7 @@ async function generate(){
  draw()
  }catch(e){if(id===serial)msg.textContent='자료를 표시할 수 없습니다. 초기시각을 확인하고 다시 생성하세요.'}
 }
-function pick(k){stopSound();$('soundbar').hidden=k!==3||!valid;kind=k;if(k!==3)range=k
+function pick(k){$('soundbar').hidden=k!==3||!valid;kind=k;if(k!==3)range=k
  $('ranges').hidden=k===3
  $('chartwrap').scrollTo(0,0);canvas.style.width='100%'
  buttons.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===k)))
@@ -71,21 +71,13 @@ function updateStamp(){
  $('updated').textContent=t?'갱신 '+t+' KST':'초기 '+run.selectedOptions[0].textContent
 }
 run.onchange=()=>{updateStamp();setTime();generate()}
-let soundTimer
-function stopSound(){clearInterval(soundTimer);soundTimer=null;soundBar.playing(false)}
 function moveSound(i){lead.selectedIndex=i;soundBar.set(i);if(valid)draw();else generate()}
-const soundBar=timebar('soundbar',moveSound,()=>{
- if(soundTimer||!valid)return
- soundBar.playing(true)
- const step=()=>moveSound((lead.selectedIndex+1)%hours.length)
- soundTimer=setInterval(step,1350);step()
-},stopSound)
-document.addEventListener('stopSound',stopSound)
-lead.onchange=()=>{stopSound();moveSound(lead.selectedIndex)}
+const soundBar=timebar('soundbar',moveSound)
+lead.onchange=()=>{moveSound(lead.selectedIndex)}
 let range=1,request=0
 async function openPoint(tab){
  const token=++request
- halt();seq++;activate(tab)
+ seq++;activate(tab)
  document.body.classList.remove('wt','big','zoomed');document.body.classList.add('custom')
  $('full').textContent='크게 보기';$('finder').hidden=false
  $('updated').textContent='';$('ranges').hidden=tab===$('skew')

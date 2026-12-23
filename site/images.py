@@ -12,7 +12,7 @@ t=now-dt.timedelta(hours=5,minutes=30)
 run=sys.argv[1] if len(sys.argv)>1 else t.replace(hour=t.hour//12*12).strftime('%Y%m%d%H')
 assert re.fullmatch(r'\d{8}(00|12)',run)
 stations=[('계룡','Gyeryong',36.3,127.21)]
-levels=[250,275,300,350,400,450,500,550,600,650,700,750,800,850,900,925,950,970,985,1000]
+levels=[250,275,300,350,400,450,500,550,600,650,700,750,800,850,875,900,925,950,970,985,1000]
 surface='AirTemp_AGL-2m DewPoint_AGL-2m Pressure_Sfc Pressure_MSL WindU_AGL-10m WindV_AGL-10m WindGust_AGL-10m'.split()
 upper=[f'{k}_IsbL-{p:04}' for p in levels for k in ['AirTemp','WindU','WindV','DewPointDepression']]
 maps=['Pressure_MSL']+[k+'-Accum3h_Sfc' for k in ['Precip','Snow','Rain','IcePellets','FreezingRain']]

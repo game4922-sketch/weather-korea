@@ -24,6 +24,21 @@ search.oninput=find
 lat.oninput=lon.oninput=()=>{search.value=selected='';choices=[];$('matches').replaceChildren();clear()}
 $('location').onsubmit=e=>{e.preventDefault();if(search.value.trim()!==selected){if(choices.length===1||choices[0]?.[0]===search.value.trim()||choices[0]?.[0].replace(/특별자치시$|광역시$|특별시$/,'')===search.value.trim()||choices.filter(r=>r[0].split(' ').pop().startsWith(search.value.trim())).length===1&&choices[0][0].split(' ').pop().startsWith(search.value.trim()))choose(choices[0]);else msg.textContent='검색 목록에서 지역을 선택하세요.'}else generate()}
 function setTime(){let old=lead.value;lead.replaceChildren(...hours.map(h=>new Option(stamp(h)+' KST  (+'+h+'h)',h)));lead.value=old||'0';soundBar.setup(hours.map(stamp),lead.selectedIndex)}
+async function unpackTile(data){
+ const stream=new Blob([data]).stream().pipeThrough(new DecompressionStream('gzip'))
+ const bytes=new Uint8Array(await new Response(stream).arrayBuffer())
+ if(bytes.length%64)throw Error('Invalid GDPS tile')
+ const n=bytes.length/64,plane=n*16,values=new Uint32Array(plane)
+ for(let j=0;j<n;j++){
+  let bits=0
+  for(let i=0;i<16;i++){
+   let k=j*16+i
+   bits=(bits+ (bytes[k]|bytes[k+plane]<<8|bytes[k+plane*2]<<16|bytes[k+plane*3]<<24))>>>0
+   values[i*n+j]=bits
+  }
+ }
+ return values.buffer
+}
 async function generate(){
  clear()
  if(!run.value||!$('location').reportValidity())return
@@ -33,7 +48,7 @@ async function generate(){
  msg.textContent='선택한 지점의 예보를 불러오는 중…'
  try{
  if(cacheKey!==key){
- let [meta,buf]=await Promise.all([get(dir+'meta.json'),get(dir+(i-i%4)+'-'+(j-j%4)+'.bin',true)])
+ let [meta,buf]=await Promise.all([get(dir+'meta.json'),get(dir+(i-i%4)+'-'+(j-j%4)+'.pack',true).then(unpackTile)])
  if(id!==serial)return
  if(meta.run!==run.value||buf.byteLength!==64*meta.rows.length)throw Error()
  let values=new Float32Array(buf),start=(i%4*4+j%4)*meta.rows.length

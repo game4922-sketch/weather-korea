@@ -225,6 +225,17 @@ def refresh_rain(folder):
  for kind in range(3):
   subprocess.run([sys.executable,root/f'plot{kind}.py',src,folder.name,folder/f'{en}-{kind}.png',name,en,str(lat),str(lon),str(round(lat/.15)*.15),str(round(lon/.15)*.15)],check=True)
  (folder/'rain-v3').touch()
+def export_points(src,dest):
+ # Store unsigned differences of adjacent grid point bit patterns, byte planes first.
+ import gzip,shutil
+ dest.mkdir(exist_ok=True)
+ shutil.copyfile(src/'meta.json',dest/'meta.json')
+ for f in src.glob('*.bin'):
+  x=np.fromfile(f,dtype='<u4').reshape(16,-1)
+  x[1:]=x[1:]-x[:-1]
+  planes=x.view('u1').reshape(16,-1,4).transpose(2,1,0)
+  (dest/f.with_suffix('.pack').name).write_bytes(gzip.compress(planes.tobytes(),compresslevel=2,mtime=0))
+
 def publish():
  import shutil
  if (cache/run/'ready').exists() and not (cache/run/'wt84.png').exists():
@@ -244,15 +255,12 @@ def publish():
   page=dist/'index.html'
   page.write_text(page.read_text(encoding='utf8').replace('src="point.js"',f'src="point.js?v={version}"'),encoding='utf8')
  available=[]
- rows=json.loads((site/'images.json').read_text())
- for row in rows:
-  if row['city']:row['city']='계룡'
-  shutil.copyfile(site/row['file'],dist/row['file'])
- dirs=sorted([p for p in cache.iterdir() if p.is_dir() and (p/'ready').exists()],reverse=True)
+ rows=[]
+ completed=sorted((p for p in cache.iterdir() if re.fullmatch(r'\d{10}',p.name) and p.is_dir() and (p/'ready').exists()),reverse=True)
+ # Four 12-hour runs. Missing cycles must not extend the 48-hour window.
+ cutoff=(dt.datetime.strptime(run,'%Y%m%d%H')-dt.timedelta(hours=48)).strftime('%Y%m%d%H')
+ dirs=[p for p in completed if p.name>cutoff][:4]
  for folder in dirs:
-  if folder not in dirs[:2]:
-   for f in folder.glob('east*.png'):f.unlink()
-   continue
   frames=[(h,folder/f'east{h}.png') for h in range(3,241,3)]
   if folder==dirs[0] and not all(p.is_file() for h,p in frames):
    subprocess.run([sys.executable,root/'east.py',folder.name],check=True)
@@ -261,32 +269,29 @@ def publish():
     name=f'{folder.name}-east{h}.png'
     shutil.copyfile(p,dist/name)
     rows.append(dict(run=folder.name,city='',kind=5,h=h,file=name,updated=(folder/'ready').read_text()))
- for folder in dirs[:4]:
+ for folder in dirs:
   if (folder/'points'/'meta.json').exists():
-   if folder in dirs[:2]:
-    refresh_rain(folder)
-    shutil.copytree(folder/'points',dist/f'points-{folder.name}',dirs_exist_ok=True)
-    available.append(folder.name)
-   else:shutil.rmtree(folder/'points')
+   refresh_rain(folder)
+   export_points(folder/'points',dist/f'points-{folder.name}')
+   available.append(folder.name)
   for p in sorted(folder.glob('*-*.png'),key=lambda p:(not p.name.startswith('Gyeryong'),p.name)):
    en,kind=p.stem.split('-');city=next((s[0] for s in stations if s[1]==en),'')
    if en not in ('Gyeryong','Korea'):continue
    name=folder.name+'-'+p.name
    shutil.copyfile(p,dist/name)
    rows.append(dict(run=folder.name,city=city,kind=int(kind),file=name,updated=(folder/'ready').read_text()))
-  if folder in dirs[:2] and all((folder/f'wt{h}.png').exists() for h in range(0,85,3)):
+  if all((folder/f'wt{h}.png').exists() for h in range(0,85,3)):
    for h in range(0,85,3):
     name=f'{folder.name}-wt{h}.png'
     shutil.copyfile(folder/f'wt{h}.png',dist/name)
     rows.append(dict(run=folder.name,city='',kind=4,h=h,file=name,updated=(folder/'ready').read_text()))
-  elif folder not in dirs[:2]:
-   for f in folder.glob('wt*.png'):f.unlink()
  (dist/'point-runs.json').write_text(json.dumps(available))
  (dist/'images.json').write_text(json.dumps(rows,ensure_ascii=False),encoding='utf8')
- for p in dirs[4:]:
-  if re.fullmatch(r'\d{10}',p.name):
-   for file in p.glob('*.png'):file.unlink()
-   (p/'ready').unlink()
+ size=sum(f.stat().st_size for f in dist.rglob('*') if f.is_file())
+ print('Published bytes:',size,'point runs:',available,flush=True)
+ if size>1_000_000_000:raise ValueError('Pages size limit exceeded')
+ for p in completed:
+  if p not in dirs:shutil.rmtree(p)
  for p in cache.glob('*.npz'):p.unlink()
  for p in cache.glob('*.npy'):p.unlink()
  for p in cache.glob('*.json'):p.unlink()

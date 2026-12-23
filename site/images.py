@@ -12,13 +12,13 @@ t=now-dt.timedelta(hours=5,minutes=30)
 run=sys.argv[1] if len(sys.argv)>1 else t.replace(hour=t.hour//12*12).strftime('%Y%m%d%H')
 assert re.fullmatch(r'\d{8}(00|12)',run)
 stations=[('계룡','Gyeryong',36.3,127.21)]
-levels=[250,300,400,500,600,700,800,850,925,950,1000]
+levels=[250,275,300,350,400,450,500,550,600,650,700,750,800,850,900,925,950,970,985,1000]
 surface='AirTemp_AGL-2m DewPoint_AGL-2m Pressure_Sfc Pressure_MSL WindU_AGL-10m WindV_AGL-10m WindGust_AGL-10m'.split()
 upper=[f'{k}_IsbL-{p:04}' for p in levels for k in ['AirTemp','WindU','WindV','DewPointDepression']]
 maps=['Pressure_MSL']+[k+'-Accum3h_Sfc' for k in ['Precip','Snow','Rain','IcePellets','FreezingRain']]
 wtlevels=[700,500,300,1000,925,850]
 wtkeys={f'{k}_IsbL-{l:04}':(l,k) for k in ['AirTemp','WindU','WindV','DewPointDepression','GeopotentialHeight'] for l in wtlevels}
-high=[100,150,200]
+high=[100,150,175,200,225]
 extraUpper={f'{k}_IsbL-{l:04}' for l in high+levels for k in (['AirTemp','WindU','WindV','DewPointDepression','GeopotentialHeight'] if l in high else ['GeopotentialHeight'])}
 def fields(h):
  ks=set()
@@ -54,7 +54,7 @@ def tiledata():
  for i in range(0,80,4):
   for j in range(0,80,4):
    data[i:i+4,j:j+4].tofile(dest/f'{i}-{j}.bin')
- (dest/'meta.json').write_text(json.dumps(dict(run=run,rows=rows,levels=levels),separators=(',',':')))
+ (dest/'meta.json').write_text(json.dumps(dict(run=run,rows=rows,levels=levels,high=high),separators=(',',':')))
 import threading,requests
 client=threading.local()
 def fetch(task):
@@ -94,7 +94,7 @@ def decode(task,path):
    if k.startswith(('AirTemp_','DewPoint_')):assert get('units')=='K'
    if k.startswith(('WindU_','WindV_','WindGust_')):assert get('units')=='m s**-1'
    arr=ec.codes_get_values(g).reshape(1201,2400)
-   if k in extraUpper:
+   if '_IsbL-' in k:
     assert get('level')==int(k[-4:]) and get('typeOfLevel')=='isobaricInhPa'
     if k.startswith('GeopotentialHeight'):assert get('units')=='gpm'
    if h and h%3==0 and k in ('Pressure_MSL','Precip-Accum3h_Sfc'):
@@ -157,7 +157,11 @@ def collect_tasks(pool,only):
   for task,path in zip(tasks,pool.map(fetch,tasks)):
    d[str(h)][task[1]]=decode(task,path)
    path.unlink()
-  if pointbuf:np.savez(cache/f'p{run}-{h}.npz',**pointbuf)
+  if pointbuf:
+   part=cache/f'p{run}-{h}.npz'
+   if part.exists():
+    with np.load(part) as prev:pointbuf.update({k:prev[k] for k in prev if k not in pointbuf})
+   np.savez(part,**pointbuf)
   if not only and h<=84 and h%3==0:pack(h)
   temp=db.with_suffix('.tmp');temp.write_text(json.dumps(d));temp.replace(db)
   print(run,h,flush=True)
@@ -184,6 +188,7 @@ def draw(d):
 def supplement():
  dest=pointdir()
  meta=json.loads((dest/'meta.json').read_text())
+ if 'high' not in meta:return  # Keep completed legacy runs unchanged.
  have={(h,k) for h,k in meta['rows']}
  tasks=[(h,k) for h in range(241) for k in fields(h) if k in extras|extraUpper and (h,k) not in have]
  if not tasks:return

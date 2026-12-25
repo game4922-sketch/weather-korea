@@ -46,13 +46,13 @@ say(1327,24,'3hr Accumulated Precipitation Forecast Chart',25,'black','right',fa
 say(1327,64,'ECCC  GDPS (0.15°)',21,'#0028b3','right')
 say(22,96,(init+dt.timedelta(hours=12)).strftime('VALID : %H KST %d %b %Y').upper()+(init+dt.timedelta(hours=96)).strftime(' - %H KST %d %b %Y').upper(),17,'#b8080c','left')
 say(1327,98,'캐나다 기상청 GDPS  |  3시간 누적강수량 · 강수형태',13,'#002583','right')
-levels=[.25,1,2,3,4,5,6,8,10,12,15,18,20,25,30,40,50,60,70,80,100]
-colors=['#b2aff7','#fffbc4','#ffef65','#ffd024','#efb700','#cdff85','#86e884','#39c554','#86e1ff','#33baff','#1687ee','#0d55ce','#dfb7ff','#c477f9','#a82ade','#680592','#ffb69d','#ff7955','#f54217','#ac140c','#00521b']
+levels=[.1,.25,1,2,3,4,5,6,8,10,12,15,18,20,25,30,40,50,60,70,80,100]
+colors=['#DCD9FC','#b2aff7','#fffbc4','#ffef65','#ffd024','#efb700','#cdff85','#86e884','#39c554','#86e1ff','#33baff','#1687ee','#0d55ce','#dfb7ff','#c477f9','#a82ade','#680592','#ffb69d','#ff7955','#f54217','#ac140c','#00521b']
 for j,(b,c) in enumerate(zip(levels,colors)):
- box(48+j*59,118,59,16,c,ec='#666',lw=.35)
- say(48+j*59,146,f'{b:g}',10)
+ box(48+j*56,118,56,16,c,ec='#666',lw=.35)
+ say(48+j*56,146,f'{b:g}',10)
 say(1316,146,'mm',10,align='right')
-say(26,174,'색상 = 총강수량 (0.25 mm 이상)',12,'#9b1214','left')
+say(26,174,'색상 = 총강수량 (0.1 mm 이상)',12,'#9b1214','left')
 for x0,hatch,col,lab in [(352,'','#555','비'),(450,'---','#dd009d','눈'),(557,'xxx','#8d0088','비·눈 혼합'),(750,'///','#b40017','어는 비·얼음싸라기')]:
  box(x0,165,39,18,colors[0],ec=col,hatch=hatch)
  say(x0+48,174,lab,11,align='left')
@@ -67,7 +67,7 @@ for j in range(28):
  say(left+160,top-11,f'{start:%d%H} - {end:%d%H}',12)
  q=d['Precip'][j];sn=d['Snow'][j];ra=d['Rain'][j];ice=d['IcePellets'][j]+d['FreezingRain'][j]
  a.contourf(X,Y,q,levels+[1000],colors=colors,antialiased=False)
- for field,hatch,col in [(np.minimum(q-.25,sn-.9*q),'---','#d900ad'),(np.minimum.reduce([q-.25,sn-.1*q,ra-.1*q]),'xxx','#85008a'),(np.minimum(q-.25,ice-.1*q),'///','#c20014')]:
+ for field,hatch,col in [(np.minimum(q-levels[0]+1e-6,sn-.9*q),'---','#d900ad'),(np.minimum.reduce([q-levels[0]+1e-6,sn-.1*q,ra-.1*q]),'xxx','#85008a'),(np.minimum(q-levels[0]+1e-6,ice-.1*q),'///','#c20014')]:
   if field.max()<=0:continue
   mask=a.contourf(X,Y,field,[1e-7,1000],colors='none',hatches=[hatch])
   mask.set_edgecolor(col);mask.set_linewidth(0)

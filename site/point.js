@@ -299,12 +299,10 @@ function meteogram(step,end,W){
  const wetMask=rain.map(v=>v>=.1),peak=v=>Math.max(1,Math.ceil(10*v*1.35/4))*.4
  const rainTop=peak(Math.max(tot,...rain.slice(1))),ry=axis(3,0,rainTop),ty=axis(3,0,rainTop,true)
  const mid=j=>X(hs[j])
- if(run.value>='2026122500'){
-  rain.forEach((v,j)=>{
-   if(j>0&&Number.isFinite(v)&&v>0&&v<.1)
-    font(mid(j),B[3][1]+7,'0.0',10,'#505b65','center',false,false,(R-L)*step/end-1)
-  })
- }
+ rain.forEach((v,j)=>{
+  if(j>0&&Number.isFinite(v)&&v>=Math.fround(.01)&&v<.1)
+   font(mid(j),B[3][1]+7,'0.0',10,'#505b65','center',false,false,(R-L)*step/end-1)
+ })
  if(tot<.1)font((L+R)/2,(B[3][0]+B[3][1])/2,tot===0?'No Rain':'No precipitation ≥ 0.1 mm',16,ocean,'center')
  else{
  if(short){

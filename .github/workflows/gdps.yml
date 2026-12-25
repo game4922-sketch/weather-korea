@@ -8,13 +8,43 @@ on:
     - cron: '10 6,18 * * *'
 permissions:
   contents: read
+  actions: read
   pages: write
   id-token: write
 concurrency:
   group: gdps-images
   cancel-in-progress: false
 jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      skip: ${{ steps.live.outputs.skip }}
+    steps:
+      - id: live
+        name: Check published GDPS cycle
+        if: github.event_name == 'schedule'
+        run: |
+          cycle=$(date -u -d '330 minutes ago' +%Y%m%d%H)
+          hour=${cycle:8:2}
+          printf -v target '%s%02d' "${cycle:0:8}" "$((10#$hour / 12 * 12))"
+          base=https://game4922-sketch.github.io/weather-korea
+          if curl -fsSL --max-time 20 --retry 2 "$base/point-runs.json?v=$GITHUB_RUN_ID" -o runs.json &&
+             curl -fsSL --max-time 20 --retry 2 "$base/images.json?v=$GITHUB_RUN_ID" -o images.json &&
+             jq -e --arg r "$target" '.[0] == $r' runs.json &&
+             jq -e --arg r "$target" '
+               map(select(.run == $r)) |
+               (map(.kind) | unique) == [0,1,2,3,4,5] and
+               (map(select(.kind==4) | .h) | unique) == [range(0;85;3)] and
+               (map(select(.kind==5) | .h) | unique) == [range(3;241;3)]' images.json &&
+             curl -fsSI --max-time 15 "$base/points-$target/meta.json" >/dev/null; then
+            echo "Already published $target. Skipping cache and Pages deployment."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Proceed with production or recovery for $target"
+          fi
   charts:
+    needs: check
+    if: needs.check.outputs.skip != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 150
     environment:
@@ -35,6 +65,13 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y fonts-nanum fonts-liberation
           pip install -r site/image-requirements.txt
+      - name: Check restored forecast
+        id: restored
+        run: |
+          cycle=$(PYTHONPATH=site python -c 'import images; print(images.run)')
+          if [[ -f ".charts/$cycle/ready" && -f ".charts/$cycle/points/meta.json" && -f ".charts/$cycle/east240.png" ]]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
       - name: Render GDPS images
         if: github.event_name != 'push'
         run: python site/images.py
@@ -42,7 +79,7 @@ jobs:
         if: github.event_name == 'push'
         run: PYTHONPATH=site python -c 'import images; images.publish()'
       - uses: actions/cache/save@v4
-        if: always()
+        if: always() && github.event_name != 'push' && steps.restored.outcome == 'success' && steps.restored.outputs.ready != 'true'
         with:
           path: .charts
           key: charts-${{ github.run_id }}-${{ github.run_attempt }}
@@ -50,6 +87,23 @@ jobs:
       - uses: actions/upload-pages-artifact@v4
         with:
           path: public
+      - name: Wait for Pages artifact registration
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sleep 30
+          endpoint="repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?name=github-pages"
+          for n in {1..6}; do
+            if timeout 20s gh api "$endpoint" | jq -e '
+              [.artifacts[] | select(.name=="github-pages" and .expired==false and .size_in_bytes>0)] | length==1'; then
+              echo "Pages artifact confirmed on check $n"
+              exit 0
+            fi
+            echo "Pages artifact not confirmed ($n/6)"
+            if [ "$n" -lt 6 ]; then sleep 10; fi
+          done
+          echo "::error::Could not confirm a unique Pages artifact"
+          exit 1
       - id: publish
         uses: actions/deploy-pages@v4
       - name: Verify published images

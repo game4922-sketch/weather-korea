@@ -18,15 +18,17 @@ jobs:
   check:
     runs-on: ubuntu-latest
     outputs:
+      target: ${{ steps.live.outputs.target }}
       skip: ${{ steps.live.outputs.skip }}
     steps:
       - id: live
         name: Check published GDPS cycle
-        if: github.event_name == 'schedule'
         run: |
           cycle=$(date -u -d '330 minutes ago' +%Y%m%d%H)
           hour=${cycle:8:2}
           printf -v target '%s%02d' "${cycle:0:8}" "$((10#$hour / 12 * 12))"
+          echo "target=$target" >> "$GITHUB_OUTPUT"
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then exit 0; fi
           base=https://game4922-sketch.github.io/weather-korea
           if curl -fsSL --max-time 20 --retry 2 "$base/point-runs.json?v=$GITHUB_RUN_ID" -o runs.json &&
              curl -fsSL --max-time 20 --retry 2 "$base/images.json?v=$GITHUB_RUN_ID" -o images.json &&
@@ -44,13 +46,15 @@ jobs:
           fi
   charts:
     needs: check
+    outputs:
+      retry: ${{ steps.render.outputs.retry }}
     if: needs.check.outputs.skip != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 150
     environment:
       name: github-pages
       url: ${{ steps.publish.outputs.page_url }}
-    steps:
+    steps: &forecast_steps
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
@@ -58,8 +62,10 @@ jobs:
       - uses: actions/cache/restore@v4
         with:
           path: .charts
-          key: charts-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: charts-
+          key: charts-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}
+          restore-keys: |
+            charts-${{ github.run_id }}-${{ github.run_attempt }}-charts
+            charts-
       - name: Install plotting dependencies
         run: |
           sudo apt-get update -qq
@@ -68,13 +74,31 @@ jobs:
       - name: Check restored forecast
         id: restored
         run: |
-          cycle=$(PYTHONPATH=site python -c 'import images; print(images.run)')
+          cycle="${{ needs.check.outputs.target }}"
           if [[ -f ".charts/$cycle/ready" && -f ".charts/$cycle/points/meta.json" && -f ".charts/$cycle/east240.png" ]]; then
             echo "ready=true" >> "$GITHUB_OUTPUT"
           fi
       - name: Render GDPS images
         if: github.event_name != 'push'
-        run: python site/images.py
+        id: render
+        env:
+          CYCLE: ${{ needs.check.outputs.target }}
+        shell: bash
+        run: |
+          if [[ "$GITHUB_JOB" == recovery ]]; then
+            echo "Resuming $CYCLE on a fresh runner"
+            python site/images.py "$CYCLE"
+          else
+            # Switch runners on exhausted downloads; propagate unrelated failures.
+            if PYTHONPATH=site python -u -c 'import images; images.produce()' "$CYCLE" 2>&1 | tee "$RUNNER_TEMP/render.log"; then
+              exit 0
+            elif grep -Eq '^(images\.)?DownloadError:' "$RUNNER_TEMP/render.log"; then
+              echo "retry=true" >> "$GITHUB_OUTPUT"
+              echo "::warning::Download failed. Saving progress for recovery."
+            else
+              exit 1
+            fi
+          fi
       - name: Publish original sheets and completed cycles
         if: github.event_name == 'push'
         run: PYTHONPATH=site python -c 'import images; images.publish()'
@@ -82,12 +106,15 @@ jobs:
         if: always() && github.event_name != 'push' && steps.restored.outcome == 'success' && steps.restored.outputs.ready != 'true'
         with:
           path: .charts
-          key: charts-${{ github.run_id }}-${{ github.run_attempt }}
+          key: charts-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}
       - uses: actions/configure-pages@v5
+        if: steps.render.outputs.retry != 'true'
       - uses: actions/upload-pages-artifact@v4
+        if: steps.render.outputs.retry != 'true'
         with:
           path: public
       - name: Wait for Pages artifact registration
+        if: steps.render.outputs.retry != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -105,8 +132,10 @@ jobs:
           echo "::error::Could not confirm a unique Pages artifact"
           exit 1
       - id: publish
+        if: steps.render.outputs.retry != 'true'
         uses: actions/deploy-pages@v4
       - name: Verify published images
+        if: steps.render.outputs.retry != 'true'
         env:
           PAGE: ${{ steps.publish.outputs.page_url }}
         run: |
@@ -115,3 +144,12 @@ jobs:
             sleep 12
           done
           exit 1
+  recovery:
+    needs: [check, charts]
+    if: ${{ !cancelled() && needs.charts.outputs.retry == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps: *forecast_steps

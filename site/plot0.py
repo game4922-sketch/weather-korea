@@ -101,7 +101,7 @@ def legend(i,labels):
 legend(1,[('해면기압  (hPa)',blue,185),('상대습도  (%)',green,170)])
 legend(2,[('전운량  (%)',blue,185),('경계층 높이  (m)',green,200)])
 legend(3,[('1시간 강수량  (mm)',blue,185),('비','#1970d6',48),('눈','#e07808',48),('어는 비','#bc2190',85),('얼음싸라기','#7045ac',140),('누적강수량  (mm)',green,170)])
-legend(4,[('적설 깊이  (cm)',blue,185),('1시간 강설 수분량  (mm)','#cb6400',280)])
+legend(4,[('적설 깊이  (cm)',blue,185),('1시간 적설 증가량  (cm)','#cb6400',280)])
 legend(5,[('10m 풍속  (m/s)',blue,185),('돌풍  (m/s)',green,150),('바람깃  (kt)','black',120)])
 legend(6,[('기온  (°C)',blue,185),('이슬점  (°C)',green,150),('습구온도  (°C)','#8848ab',130)])
 txt(29,433,'기압 (hPa)     /     기온 (°C)     /     이슬점차 (°C)     /     바람깃 (kt)',11,'black','center',rotation=90)
@@ -150,11 +150,16 @@ else:
   if total[j]>=.1 and (wet[j] or j==len(x)-1 and not wet[j-1]):
    b.plot(x[j],total[j],'o',ms=3,color='red',clip_on=False)
    b.annotate(f'{total[j]:.1f}',(x[j],total[j]),xytext=(0,5 if j%2 or period!=6 else 11),textcoords='offset points',ha='center',va='bottom',fontsize=7,color='#932222',bbox=dict(fc='white',ec='none',alpha=.8,pad=.1))
-a,b=twin(4,(0,max(1,np.nanmax(snow)*1.25)),'#cb6400');a.set_ylim(0,max(1,max(depth)*1.25))
-if not max(depth) and not np.nanmax(snow):
- a.text(.5,.5,'강설 없음    /    적설 깊이   0 cm',transform=a.transAxes,ha='center',va='center',color=blue,fontsize=13,backgroundcolor='white')
+# Net snow depth increase in cm during the hour ending at x.
+gain=np.maximum(0,np.diff(depth,prepend=np.nan))
+show=np.isfinite(gain)&(gain>=.1-1e-7)
+a,b=twin(4,(0,1),'#cb6400')
+for ax in (a,b): rain_axis(ax,max(0,np.nanmax(depth)))
+if np.all(depth==0):
+ a.text(.5,.5,'적설 깊이 0 cm',transform=a.transAxes,ha='center',va='center',color=blue,fontsize=13,backgroundcolor='white')
 else:
- line(a,depth);b.bar(x[snow>=.1],snow[snow>=.1],color='#e07808',clip_on=False);rain_axis(b,np.nanmax(snow))
+ a.bar(x[show],gain[show],width=.78,clip_on=False,color='#e07808',zorder=1.5)
+ line(a,depth)
 hi=np.ceil(max(gust)*1.6)
 a,b=twin(5,(0,hi));a.set_ylim(0,hi)
 line(a,speed,blue,'#9aeaea');line(b,gust,green,'#fff698');labels(a,speed,base=True,every=2);labels(b,gust,c='#882222')

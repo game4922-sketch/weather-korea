@@ -249,7 +249,7 @@ function meteogram(step,end,W){
  upperChart(up,X,Y,L,R,...B[0],short)
  function title(i,l,r='',rc='#9e2121'){
  let [t,d]=B[i],cy=(t+d)/2
- if(short&&i){font(L,t-16,l,15,ocean,'left',true);font(L+Math.max(230,l.length*13),t-16,r,15,grass,'left',true);return}
+ if(short&&i){font(L,t-16,l,15,ocean,'left',true);font(L+Math.max(230,l.length*13),t-16,r,15,i===4?'#cb6400':grass,'left',true);return}
  font(short?28:12,cy,l,short?14:12,black,'center',false,false,d-t+10,-Math.PI/2)
  font(short?1340:27,cy,r,short?14:11,rc,'center',false,false,d-t+10,-Math.PI/2)}
  title(0,'Pressure(hPa:B), Temp(C:R), Wind(kts), T-Td < 4(C:G)','T-Td < 2: Grid,  2–4: Stripe,  4–8: Line',short?grass:black)
@@ -325,10 +325,18 @@ function meteogram(step,end,W){
  font(x,base,v.toFixed(1),10,'#982424','center',false,false,width)
  }})}
  if(short){
- title(4,'적설 깊이 (cm)','1시간 강설 수분량 (mm)')
- let dep=arr('SnowDepth_Sfc').map(v=>100*v)
- curve(4,dep,axis(4,0,max(dep,1.2)));bars(snow.map(v=>v>=.1?v:0),axis(4,0,peak(Math.max(...snow.slice(1))),true),'#e07808',0,18)
- if(dep.every(v=>v===0)&&snow.slice(1).every(v=>v===0))font(680,1096,'강설 없음  /  적설 깊이 0 cm',16,ocean,'center')}
+ title(4,'적설 깊이 (cm)','1시간 적설 증가량 (cm)')
+ const dep=arr('SnowDepth_Sfc').map(v=>100*v)
+ // Positive net depth change, not snowfall water equivalent.
+ const gain=dep.map((v,j)=>j?Math.max(0,v-dep[j-1]):NaN)
+ const top=peak(Math.max(0,...dep.filter(Number.isFinite)))
+ const dy=axis(4,0,top),gy=axis(4,0,top,true,'#cb6400')
+ if(dep.every(v=>v===0))font(680,1096,'적설 깊이 0 cm',16,ocean,'center')
+ else{
+  bars(gain.map(v=>v>=.1-1e-7?v:0),gy,'#e07808',0,18)
+  curve(4,dep,dy)
+ }
+ }
  let n=short?5:4,u=arr('WindU_AGL-10m'),v=arr('WindV_AGL-10m'),wind=u.map((a,j)=>Math.hypot(a,v[j])),hi=Math.max(max(gust,1.55),max(wind,1.7))
  title(n,short?'10m 풍속 (m/s)':'Sfc wind (m/s)',short?'돌풍 (m/s)    바람깃 (kt)':'Gust (m/s)')
  curve(n,gust,axis(n,0,hi,true),grass,'#fffbc7','top')

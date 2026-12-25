@@ -249,7 +249,7 @@ function meteogram(step,end,W){
  upperChart(up,X,Y,L,R,...B[0],short)
  function title(i,l,r='',rc='#9e2121'){
  let [t,d]=B[i],cy=(t+d)/2
- if(short&&i){font(L,t-16,l,15,ocean,'left',true);font(L+Math.max(230,l.length*13),t-16,r,15,i===4?'#cb6400':grass,'left',true);return}
+ if(short&&i){font(L,t-16,l,15,i===4?'#cb6400':ocean,'left',true);font(L+Math.max(230,l.length*13),t-16,r,15,grass,'left',true);return}
  font(short?28:12,cy,l,short?14:12,black,'center',false,false,d-t+10,-Math.PI/2)
  font(short?1340:27,cy,r,short?14:11,rc,'center',false,false,d-t+10,-Math.PI/2)}
  title(0,'Pressure(hPa:B), Temp(C:R), Wind(kts), T-Td < 4(C:G)','T-Td < 2: Grid,  2–4: Stripe,  4–8: Line',short?grass:black)
@@ -259,7 +259,7 @@ function meteogram(step,end,W){
  const max=(v,f=1)=>Math.max(1,Math.ceil(Math.max(...v.filter(Number.isFinite))*f))
  function axis(i,lo,hi,right=false,col=right?'#9d2424':short?ocean:black){
  let [t,d]=B[i],get=v=>d-(d-t)*(v-lo)/(hi-lo)
- for(let n=0;n<=4;n++){let v=lo+(hi-lo)*n/4; font(right?R+5:L-5,get(v),i===3||i===4&&short&&right?v.toFixed(1):+v.toFixed(hi-lo<5?2:1),11,col,right?'left':'right')}
+ for(let n=0;n<=4;n++){let v=lo+(hi-lo)*n/4; font(right?R+5:L-5,get(v),i===3||i===4&&short?v.toFixed(1):+v.toFixed(hi-lo<5?2:1),11,col,right?'left':'right')}
  return get
  }
  function curve(i,vals,fy,col=ocean,fill='',labels='',dec=1,every=1){
@@ -325,17 +325,13 @@ function meteogram(step,end,W){
  font(x,base,v.toFixed(1),10,'#982424','center',false,false,width)
  }})}
  if(short){
- title(4,'적설 깊이 (cm)','1시간 적설 증가량 (cm)')
+ title(4,'적설 깊이 (cm)')
  const dep=arr('SnowDepth_Sfc').map(v=>100*v)
- // Positive net depth change, not snowfall water equivalent.
- const gain=dep.map((v,j)=>j?Math.max(0,v-dep[j-1]):NaN)
- const top=peak(Math.max(0,...dep.filter(Number.isFinite)))
- const dy=axis(4,0,top),gy=axis(4,0,top,true,'#cb6400')
- if(dep.every(v=>v===0))font(680,1096,'적설 깊이 0 cm',16,ocean,'center')
- else{
-  bars(gain.map(v=>v>=.1-1e-7?v:0),gy,'#e07808',0,18)
-  curve(4,dep,dy)
- }
+ const dy=axis(4,0,peak(Math.max(0,...dep.filter(Number.isFinite))),false,'#cb6400')
+ if(dep.every(v=>v===0))font(680,1096,'적설 깊이 0 cm',16,'#cb6400','center')
+ else dep.forEach((v,j)=>{
+  if(Number.isFinite(v)&&v>0)rect(X(hs[j])-9,dy(v),18,dy(0)-dy(v),'#e07808')
+ })
  }
  let n=short?5:4,u=arr('WindU_AGL-10m'),v=arr('WindV_AGL-10m'),wind=u.map((a,j)=>Math.hypot(a,v[j])),hi=Math.max(max(gust,1.55),max(wind,1.7))
  title(n,short?'10m 풍속 (m/s)':'Sfc wind (m/s)',short?'돌풍 (m/s)    바람깃 (kt)':'Gust (m/s)')

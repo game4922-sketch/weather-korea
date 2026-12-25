@@ -158,6 +158,9 @@ if np.all(depth==0):
  a.text(.5,.5,'적설 깊이 0 cm',transform=a.transAxes,ha='center',va='center',color='#cb6400',fontsize=13,backgroundcolor='white')
 else:
  a.bar(x[show],depth[show],width=.74,clip_on=False,color='#e07808',zorder=2)
+ for j in np.flatnonzero(show):
+  label='<0.1' if depth[j]<.1-1e-7 else f'{depth[j]:.1f}'
+  a.text(x[j],0,label,va='top',ha='center',fontsize=min(7.5,29/len(label)),clip_on=False)
 hi=np.ceil(max(gust)*1.6)
 a,b=twin(5,(0,hi));a.set_ylim(0,hi)
 line(a,speed,blue,'#9aeaea');line(b,gust,green,'#fff698');labels(a,speed,base=True,every=2);labels(b,gust,c='#882222')

@@ -330,7 +330,10 @@ function meteogram(step,end,W){
  const dy=axis(4,0,peak(Math.max(0,...dep.filter(Number.isFinite))),false,'#cb6400')
  if(dep.every(v=>v===0))font(680,1096,'적설 깊이 0 cm',16,'#cb6400','center')
  else dep.forEach((v,j)=>{
-  if(Number.isFinite(v)&&v>0)rect(X(hs[j])-9,dy(v),18,dy(0)-dy(v),'#e07808')
+  if(!Number.isFinite(v)||v<=0)return
+  const x=X(hs[j])
+  rect(x-9,dy(v),18,dy(0)-dy(v),'#e07808')
+  font(x,B[4][1]+7,v<.1-1e-7?'<0.1':v.toFixed(1),10,black,'center',false,false,(R-L)*step/end-1)
  })
  }
  let n=short?5:4,u=arr('WindU_AGL-10m'),v=arr('WindV_AGL-10m'),wind=u.map((a,j)=>Math.hypot(a,v[j])),hi=Math.max(max(gust,1.55),max(wind,1.7))

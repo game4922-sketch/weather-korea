@@ -92,9 +92,15 @@ def smooth(z):
  return np.ma.masked_where(yy[:,None]>surface,PchipInterpolator(P,PchipInterpolator(x,z,axis=1)(xx),axis=0)(yy))
 
 gg=smooth(gap)
+five_bands=sys.argv[2]>='2026122612'
+if five_bands:
+ a.contourf(xx,yy,gg,[-100,1,2,3,4,8],colors=['#58ba68','#94d99b','#c6edc8','#e0f6df','#f2fbef'],antialiased=False)
 hatch=a.contourf(xx,yy,gg,[-1,2,4],colors='none',hatches=['++++','---'])
 hatch.set_edgecolor('#45a941');hatch.set_linewidth(0)
-c=a.contour(xx,yy,gg,[2,4,8],colors=['#008400','#1b9b23','#55bb49'],linewidths=[1.15,1,.65])
+if five_bands:
+ c=a.contour(xx,yy,gg,[1,2,3,4,8],colors=['#00672c','#087632','#199041','#299844','#55bb49'],linewidths=[1,1.1,.8,.9,.65])
+else:
+ c=a.contour(xx,yy,gg,[2,4,8],colors=['#008400','#1b9b23','#55bb49'],linewidths=[1.15,1,.65])
 a.clabel(c,fmt='%d',fontsize=8)
 ct=a.contour(xx,yy,smooth(T),np.arange(-68,36,2),colors='#da2525',linewidths=.76,linestyles='solid')
 a.clabel(ct,ct.levels[::2],fmt='%d',fontsize=9,inline_spacing=2)
@@ -103,7 +109,10 @@ def side(i,left,right='',lc='black',rc='#aa2727'):
  yc=axs[i].get_position().y0+axs[i].get_position().height/2
  for px,s,col in [(11,left,lc),(27,right,rc)]:
   fig.text(px/904,yc,s,color=col,rotation=90,ha='center',va='center',fontsize=9)
-side(0,'Pressure(hPa:B), Temp(C:R), Wind(kts), T-Td < 4(C:G)','T-Td < 2: Grid,  2-4: Stripe,  4-8: Line',rc='black')
+if five_bands:
+ side(0,'Pressure(hPa:B), Temp(C:R), Wind(kts), T-Td (G)','T-Td 1 / 2 / 3 / 4 / 8°C   |   Dark green ≤ 2°C',rc='#087632')
+else:
+ side(0,'Pressure(hPa:B), Temp(C:R), Wind(kts), T-Td < 4(C:G)','T-Td < 2: Grid,  2-4: Stripe,  4-8: Line',rc='black')
 def second(i):
  b=axs[i].twinx()
  b.tick_params(axis='y',colors='#942626',pad=5,labelsize=9)

@@ -6,12 +6,19 @@
 body.wt #box{background:white;max-height:none}
 body.wt #sheet{max-width:calc((100dvh - 235px)*1.3636)}
 body.wt.big #sheet{max-width:calc((100dvh - 110px)*1.3636)}
-body.wt.zoomed #sheet{max-width:none}
+body.wt.wt1 #frame{max-width:calc((100dvh - 275px)*0.9091);cursor:zoom-in}
+body.wt.wt1.big #frame{max-width:calc((100dvh - 150px)*0.9091)}
+body.wt.zoomed #sheet,body.wt.wt1.zoomed #frame{max-width:none}
 body.wt.zoomed #box{max-height:78dvh}
 body.wt #panel{flex-wrap:wrap}
 body.wt #slot{min-width:145px}
+.wtbar{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px;background:#edf3f6;padding:4px;border-radius:8px}
+.wtbar[hidden]{display:none}
+.wtbar button{flex:1;min-width:68px;min-height:34px;padding:5px 6px;font-size:13px;background:transparent;border-color:transparent;color:#35566b}
+.wtbar button.on{background:#066c77;color:white;border-color:#066c77;box-shadow:0 1px 3px #1233}
+@media(max-width:700px){.wtbar{gap:3px;margin-top:6px}.wtbar button{min-width:60px;min-height:34px;font-size:12px;padding:4px}}
 
-@media(max-height:500px){body.wt #sheet{max-width:100%}}
+@media(max-height:500px){body.wt #sheet,body.wt.wt1 #frame{max-width:100%}}
 
 
 
@@ -85,8 +92,8 @@ body.east #box{background:white}
 </div>
 <section><div class="line"><label id="point">지점<select id="city"></select></label><label>초기<select id="run"></select></label><a id="save" download>↓ PNG 저장</a></div>
 <div class="tools"><span id="period"></span><div id="panel" hidden><button id="all">전체 28장</button><select id="slot" aria-label="3시간 구간"></select></div>
-<button id="out" aria-label="축소">−</button><button id="fit">폭 맞춤</button><button id="in" aria-label="확대">＋</button><button id="full">크게 보기</button></div><div id="timeline" class="timebar"></div><div id="error"  role="status"></div></section>
-<div id="box"><img id="sheet" alt="예보 원본 이미지"><div id="frame"><img id="cut" alt="선택 시간의 강수 예상도"></div></div>
+<button id="out" aria-label="축소">−</button><button id="fit">폭 맞춤</button><button id="in" aria-label="확대">＋</button><button id="full">크게 보기</button></div><div id="wtLevels" class="wtbar" role="group" aria-label="WINTEM 고도 선택" hidden></div><div id="timeline" class="timebar"></div><div id="error"  role="status"></div></section>
+<div id="box"><img id="sheet" alt="예보 원본 이미지"><div id="frame"><img id="cut" alt="선택 구간의 예보도"></div></div>
 <footer>초기시각 UTC(Z) · 예보시각 한국시간(KST) · ECCC GDPS GRIB2 기반 개인 제작 자료<br><span id="desc"></span><br>자료 <a href="https://dd.weather.gc.ca/">Environment and Climate Change Canada</a> · 지도 Natural Earth · <a href="https://open.canada.ca/en/open-government-licence-canada">Open Government Licence – Canada</a></footer></main>
 <script>
 const $=id=>document.getElementById(id),tabs=[...document.querySelectorAll('nav button')],hours=[48,84,240,84]
@@ -145,22 +152,44 @@ function show(j){
   Object.assign($('cut').style,{width:1340/324*100+'%',left:-x/324*100+'%',top:-y/313*100+'%'})
  }
 }
-let nextMap,seq=0,frameIndex=0,frames=[]
+const WT_LEVELS=[700,500,300,1000,925,850],WT_ORDER=[[-1,'전체 6장'],[3,'1000 hPa'],[4,'925 hPa'],[5,'850 hPa'],[0,'700 hPa'],[1,'500 hPa'],[2,'300 hPa']]
+let nextMap,seq=0,frameIndex=0,frames=[],wtIdx=-1
+function applyWt(){
+ const single=mode===4&&wtIdx>=0
+ document.body.classList.toggle('wt1',single)
+ [...$('wtLevels').children].forEach(b=>{const on=+b.dataset.idx===wtIdx;b.classList.toggle('on',on);b.setAttribute('aria-pressed',String(on))})
+ if(mode!==4)return
+ $('sheet').style.display=single?'none':'block'
+ $('frame').style.display=single?'block':'none'
+ if(single){
+  Object.assign($('frame').style,{aspectRatio:'1050/1155'})
+  Object.assign($('cut').style,{width:'300%',left:-(wtIdx%3)*100+'%',top:-Math.floor(wtIdx/3)*100+'%'})
+  $('cut').alt='WINTEM '+WT_LEVELS[wtIdx]+' hPa '+$('period').textContent
+  $('desc').textContent='WINTEM '+WT_LEVELS[wtIdx]+' hPa 단독 보기 ｜ 지도를 눌러 확대 ｜ 등고선(청색) · 등온선 1℃(적색 점선) · 황색 습수 0~4℃'
+ }else{
+  $('desc').textContent='위 700 · 500 · 300 / 아래 1000 · 925 · 850 hPa ｜ 고도 버튼으로 개별 보기 · 지도를 눌러 확대 ｜ 등온선 1℃ · 황색 습수 0~4℃'
+ }
+}
+$('wtLevels').replaceChildren(...WT_ORDER.map(([idx,label])=>{
+ const b=document.createElement('button');b.type='button';b.dataset.idx=idx;b.textContent=label
+ b.onclick=()=>{if(wtIdx===idx)return;wtIdx=idx;zoom(1);applyWt()}
+ return b
+}))
 async function showFrame(i){
  const id=++seq
  frameIndex=(i+frames.length)%frames.length
  const row=frames[frameIndex],img=new Image()
  mapBar.set(frameIndex);$('slot').value=frameIndex;$('error').textContent='불러오는 중…'
- $('sheet').style.visibility='hidden';$('save').removeAttribute('href')
+ $('sheet').style.visibility=$('frame').style.visibility='hidden';$('save').removeAttribute('href')
  img.src=row.file
  try{await img.decode()}catch{
-  if(id===seq){$('sheet').style.visibility='hidden';$('error').textContent='수신 실패 · 다시 시각을 선택해 주세요.'}
+  if(id===seq){$('sheet').style.visibility=$('frame').style.visibility='hidden';$('error').textContent='수신 실패 · 다시 시각을 선택해 주세요.'}
   return
  }
  if(id!==seq)return
  rec=row
- $('sheet').src=$('save').href=row.file;$('save').download=row.file
- $('sheet').style.visibility='visible'
+ $('sheet').src=$('cut').src=$('save').href=row.file;$('save').download=row.file
+ $('sheet').style.visibility=$('frame').style.visibility='visible'
  if(mode===5){
 
   $('period').textContent=kst(row.h-3)+' – '+kst(row.h)+' KST  (+'+row.h+'h)'
@@ -169,24 +198,27 @@ async function showFrame(i){
  }else{
  $('period').textContent=kst(row.h)+' KST  (+'+row.h+'h)'
  $('sheet').alt='WT 700 500 300 / 1000 925 850 hPa '+$('period').textContent
+ applyWt()
  }
  $('error').textContent=''
 }
 function render(){
  const prev=frames[frameIndex]?.kind===mode?frames[frameIndex].h:0
  seq++;zoom(1)
- $('sheet').style.visibility='visible'
+ $('sheet').style.visibility=$('frame').style.visibility='visible'
  document.body.classList.toggle('wt',mode===4)
  document.body.classList.toggle('east',mode===5)
+ $('wtLevels').hidden=mode!==4
+ applyWt()
 
  $('slot').setAttribute('aria-label',mode===5?'동아시아 예측시간 선택':mode===4?'WINTEM 예측시간':'3시간 구간')
  $('all').hidden=mode>=4
  if(mode>=4){
   frames=list.filter(q=>q.kind===mode&&q.run===$('run').value).sort((a,b)=>a.h-b.h)
   rec=frames[0]
-  $('sheet').style.display='block';$('frame').style.display='none'
+  if(mode!==4){$('sheet').style.display='block';$('frame').style.display='none'}
   $('updated').textContent='초기 '+rec.run.slice(4,6)+'/'+rec.run.slice(6,8)+' '+rec.run.slice(8)+'Z'
-  $('desc').textContent=mode===5?'동아시아 · 등압선은 구간 종료 시각의 해면기압(hPa), 색상은 직전 3시간 누적강수량(mm)입니다.':'위 700 · 500 · 300 / 아래 1000 · 925 · 850 hPa ｜ 지도를 눌러 확대 ｜ 등온선 1℃ · 황색 습수 0~4℃'
+  if(mode===5)$('desc').textContent='동아시아 · 등압선은 구간 종료 시각의 해면기압(hPa), 색상은 직전 3시간 누적강수량(mm)입니다.'
   $('slot').replaceChildren(...frames.map((q,i)=>new Option(kst(q.h)+' (+'+q.h+'h)',i)))
   mapBar.setup(frames.map(q=>kst(q.h)),0)
   return showFrame(Math.max(0,frames.findIndex(q=>q.h===prev)))
@@ -229,6 +261,18 @@ $('sheet').onclick=e=>{if(mode===4){
  return
  }
  let x=e.offsetX/scale,y=e.offsetY/scale;zoom(scale>1?1:2.5);if(scale>1)$('box').scrollTo(x*scale-$('box').clientWidth/2,y*scale-$('box').clientHeight/2)}
+$('frame').onclick=e=>{
+ const r=$('frame').getBoundingClientRect(),x=(e.clientX-r.left)/scale,y=(e.clientY-r.top)/scale
+ zoom(scale>1?1:2.2)
+ if(scale>1)$('box').scrollTo(x*scale-$('box').clientWidth/2,y*scale-$('box').clientHeight/2)
+}
+$('save').onclick=e=>{
+ if(mode!==4||wtIdx<0||!rec||!$('cut').naturalWidth)return
+ e.preventDefault()
+ const cv=document.createElement('canvas');cv.width=1050;cv.height=1155
+ cv.getContext('2d').drawImage($('cut'),(wtIdx%3)*1050,Math.floor(wtIdx/3)*1155,1050,1155,0,0,1050,1155)
+ const a=document.createElement('a');a.download=rec.file.replace(/\.png$/,'-'+WT_LEVELS[wtIdx]+'hPa.png');a.href=cv.toDataURL('image/png');a.click()
+}
 $('full').onclick=()=>{$('full').textContent=document.body.classList.toggle('big')?'돌아가기':'크게 보기';window.scrollTo(0,0)}
 $('slot').onchange=e=>{if(mode>=4){return showFrame(+e.target.value)}show(+e.target.value)}
 $('all').onclick=()=>{zoom(1);show(-1)}

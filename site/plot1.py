@@ -92,11 +92,35 @@ def smooth(z):
  return np.ma.masked_where(yy[:,None]>surface,PchipInterpolator(P,PchipInterpolator(x,z,axis=1)(xx),axis=0)(yy))
 
 gg=smooth(gap)
+from matplotlib import patheffects as pe
 a.contourf(xx,yy,gg,[-100,1,2,3,4],colors=['#3ec048','#76d677','#aee8ac','#dcf6da'],antialiased=False)
 hatch=a.contourf(xx,yy,gg,[-1,2,4],colors='none',hatches=['++++','---'])
 hatch.set_edgecolor('#1fa826');hatch.set_linewidth(0)
-c=a.contour(xx,yy,gg,[1,2,3,4,8],colors=['#007016','#008c18','#2ca334','#00a600','#4db84b'],linewidths=[.85,1.15,.65,1.65,.75])
-a.clabel(c,fmt='%d',fontsize=8)
+lvs=[1,2,3,4,8];lcols=['#006012','#007c15','#24962c','#009600','#44ad42']
+c=a.contour(xx,yy,gg,lvs,colors=lcols,linewidths=[.85,1.15,.65,1.65,.75])
+stroke=[pe.withStroke(linewidth=2.3,foreground='white')]
+placed=[]
+for t in a.clabel(c,fmt='%d',fontsize=8.5,inline=True,inline_spacing=1):
+ t.set_fontweight('bold');t.set_path_effects(stroke)
+ placed.append((t.get_text().strip(),)+tuple(t.get_position()))
+xspan=xx[-1]-xx[0];yspan=750.0
+for lv,col,segs in zip(lvs,lcols,c.allsegs):
+ if lv not in (1,2,3,4) or not segs:continue
+ key=str(lv)
+ for seg in sorted(segs,key=len,reverse=True):
+  if len(seg)<(4 if lv in (1,2) else 10):continue
+  if any(k==key and abs(px-seg[len(seg)//2][0])/xspan<.12 and abs(py-seg[len(seg)//2][1])/yspan<.14 for k,px,py in placed):continue
+  pt=None
+  for idx in (len(seg)//2,len(seg)//3,2*len(seg)//3,0):
+   px,py=float(seg[idx][0]),float(seg[idx][1])
+   if py<270 or py>985:continue
+   if all(abs(px-ox)/xspan>.032 or abs(py-oy)/yspan>.032 for _,ox,oy in placed):pt=(px,py);break
+  if pt is None and lv in (1,2) and not any(k==key for k,_,_ in placed):
+   px,py=float(seg[len(seg)//2][0]),float(seg[len(seg)//2][1]);pt=(px,py)
+  if pt is not None:
+   a.text(pt[0],pt[1],key,color=col,fontsize=8.5,fontweight='bold',ha='center',va='center',zorder=7,path_effects=stroke)
+   placed.append((key,pt[0],pt[1]))
+   if sum(1 for k,_,_ in placed if k==key)>=(4 if lv in (1,2) else 3):break
 ct=a.contour(xx,yy,smooth(T),np.arange(-68,36,2),colors='#da2525',linewidths=.76,linestyles='solid')
 a.clabel(ct,ct.levels[::2],fmt='%d',fontsize=9,inline_spacing=2)
 a.barbs(x,P[1:],np.ma.masked_where(P[1:,None]>sp,pl('u')[1:]*1.94384),np.ma.masked_where(P[1:,None]>sp,pl('v')[1:]*1.94384),length=5.7,linewidth=.55,color='black',clip_on=True,barbcolor='black',pivot='middle')

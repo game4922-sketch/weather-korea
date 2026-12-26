@@ -198,7 +198,7 @@ function upperChart(up,X,Y,left,right,top,bottom,short){
  c.save();c.beginPath();c.rect(left,top,right-left,bottom-top);c.clip()
  for(let m of [2,1]){
  let interpolators=levels.map(p=>spline(up,rows.map(a=>{let r=a.find(b=>b[0]===p)||a.at(-1);return m===1?r[1]:r[1]-r[2]})))
- let last=[],labels=[]
+ let last=[],labels=[],gapCand={}
  for(let i=0;i<=nx;i++){
  let x=left+i*dx,f=spline(levels,interpolators.map(g=>g(i*up.at(-1)/nx))),now=[]
  for(let j=0;j<=ny;j++){
@@ -219,14 +219,32 @@ function upperChart(up,X,Y,left,right,top,bottom,short){
  let pos=[[x-dx,y-dy],[x,y-dy],[x,y],[x-dx,y]],pts=[]
  for(let a=0;a<4;a++){let b=(a+1)%4;if((z[a]<k)===(z[b]<k))continue
  let w=(k-z[a])/(z[b]-z[a]);pts.push(pos[a].map((v,l)=>v+w*(pos[b][l]-v)))}
- let col=m===1?'#dd2424':bands?({1:'#007016',2:'#008c18',3:'#2ca334',4:'#00a600',8:'#4db84b'}[k]):k===8?'#5cbe47':'#068723'
+ let col=m===1?'#dd2424':bands?({1:'#006012',2:'#007c15',3:'#24962c',4:'#009600',8:'#44ad42'}[k]):k===8?'#5cbe47':'#068723'
  let lw=m===1?1:bands?({1:1.0,2:1.3,3:.75,4:2.0,8:.85}[k]):k===8?.85:1.5
  for(let a=1;a<pts.length;a+=2)line([pts[a-1],pts[a]],col,lw)
- if(pts.length&&i%Math.round(nx/4)===Math.round(nx*.09)&&(m===2&&bands||k%4===0)&&y>top+12&&y<bottom-10&&!labels.some(a=>Math.abs(a[0]-x)<30&&Math.abs(a[1]-y)<16))labels.push([x,y,k,col])
+ if(pts.length&&y>top+12&&y<bottom-10){
+  if(m===2&&bands){
+   if(i%3===0)(gapCand[k]||=[]).push([x,y,col])
+  }else if(i%Math.round(nx/4)===Math.round(nx*.09)&&k%4===0&&!labels.some(a=>Math.abs(a[0]-x)<30&&Math.abs(a[1]-y)<16)){
+   labels.push([x,y,k,col])
+  }
+ }
  }}
  last=now
  }
- for(let [x,y,v,col] of labels){rect(x-10,y-6,20,12,'#ffffffd9');font(x,y,v,12,col,'center')}
+ if(m===2&&bands){
+  for(let k of [1,2,4,3,8]){
+   let pts=gapCand[k];if(!pts||!pts.length)continue
+   let added=0,limit=k<=2?4:3,step=Math.max(1,Math.floor(pts.length/12))
+   for(let idx=Math.floor(pts.length/8);idx<pts.length&&added<limit;idx+=step){
+    let [x,y,col]=pts[idx]
+    if(labels.some(a=>(a[2]===k?Math.abs(a[0]-x)<95&&Math.abs(a[1]-y)<45:Math.abs(a[0]-x)<22&&Math.abs(a[1]-y)<14)))continue
+    labels.push([x,y,k,col]);added++
+   }
+   if(!added){let [x,y,col]=pts[Math.floor(pts.length/2)];labels.push([x,y,k,col])}
+  }
+ }
+ for(let [x,y,v,col] of labels){rect(x-9,y-6,18,12,'#ffffffeb');font(x,y,v,12,col,'center',m===2)}
  }
  for(let i=0;i<nx;i++)if(pressure[i]<1000)rect(left+i*dx,Y(pressure[i]),dx+.5,bottom-Y(pressure[i]),'#999')
  rows.forEach((a,i)=>a.forEach(([p,t,d,u,v])=>{if([250,300,400,500,600,700,800,850,925,950,1000].includes(p)&&(short||p!==250))flag(X(up[i]),Y(p),u,v,short?28:22)}))

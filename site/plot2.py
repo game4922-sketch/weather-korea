@@ -191,4 +191,6 @@ limits(a,temp,6);a.tick_params(axis='y',labelright=True,right=True,labelcolor='b
 line(a,temp,fill='#ffdda7');nums(a,temp,col='black')
 text(480,1276,'Time ( KST )',sz=16,family='Liberation Serif',weight='bold',ha='center')
 text(1040,1270,'ECCC MSC Datamart',sz=9,ha='right')
-fig.savefig(sys.argv[3],dpi=200)
+import io
+buf=io.BytesIO();fig.savefig(buf,format='png',dpi=200);plt.close(fig);buf.seek(0)
+Image.open(buf).convert('RGB').quantize(256,method=Image.Quantize.FASTOCTREE,dither=Image.Dither.NONE).save(sys.argv[3],format='PNG',optimize=True)

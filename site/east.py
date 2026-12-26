@@ -111,7 +111,7 @@ def draw(h,pressure,r,out):
  im=Image.fromarray(np.asarray(fig.canvas.buffer_rgba())).convert('RGB')
  plt.close(fig)
  temp=out.with_suffix('.tmp')
- im.quantize(256,method=Image.Quantize.FASTOCTREE).save(temp,format='PNG',compress_level=5)
+ im.quantize(256,method=Image.Quantize.FASTOCTREE,dither=Image.Dither.NONE).save(temp,format='PNG',optimize=True)
  temp.replace(out)
 
 def generate():

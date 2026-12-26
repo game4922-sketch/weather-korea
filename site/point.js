@@ -5,7 +5,7 @@ search.value='계룡';search.onfocus=()=>search.select()
 let kind=1,places,selected='계룡',cacheKey='',fields,levels,high,serial=0,loaded=false,cur,choices=[],valid=false
 const hours=[...Array.from({length:29},(_,i)=>i*3),...Array.from({length:26},(_,i)=>90+i*6)]
 const stamp=h=>{let r=run.value;return new Date(Date.UTC(+r.slice(0,4),r.slice(4,6)-1,+r.slice(6,8),+r.slice(8)+9+h)).toISOString().slice(5,16).replace('-','/').replace('T',' ')}
-async function get(url,bin=false){let res=await fetch(url,{cache:'no-store'});if(!res.ok)throw Error(url);return bin?res.arrayBuffer():res.json()}
+async function get(url,bin=false){let res=await fetch(url,url==='point-runs.json'?{cache:'no-cache'}:undefined);if(!res.ok)throw Error(url);return bin?res.arrayBuffer():res.json()}
 function clear(){$('soundbar').hidden=true;serial++;valid=false;$('pointSave').disabled=true;$('chartwrap').hidden=true;msg.textContent=''}
 function choose(row){[selected,lat.value,lon.value]=row;search.value=selected;$('matches').replaceChildren();choices=[];generate()}
 async function find(){

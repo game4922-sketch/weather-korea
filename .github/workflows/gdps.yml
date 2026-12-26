@@ -8,7 +8,7 @@ on:
     - cron: '10 6,18 * * *'
 permissions:
   contents: read
-  actions: read
+  actions: write
   pages: write
   id-token: write
 concurrency:
@@ -103,10 +103,21 @@ jobs:
         if: github.event_name == 'push'
         run: PYTHONPATH=site python -c 'import images; images.publish()'
       - uses: actions/cache/save@v4
+        id: cache_save
         if: always() && github.event_name != 'push' && steps.restored.outcome == 'success' && steps.restored.outputs.ready != 'true'
         with:
           path: .charts
           key: charts-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}
+      - name: Prune old forecast caches
+        if: always() && steps.cache_save.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/actions/caches?per_page=30" \
+            --jq '.actions_caches | sort_by(.created_at) | reverse | .[2:][].id' |
+          while read -r cid; do
+            [ -n "$cid" ] && gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/caches/$cid" || true
+          done
       - uses: actions/configure-pages@v5
         if: steps.render.outputs.retry != 'true'
       - uses: actions/upload-pages-artifact@v4
@@ -138,12 +149,22 @@ jobs:
         if: steps.render.outputs.retry != 'true'
         env:
           PAGE: ${{ steps.publish.outputs.page_url }}
+          GH_TOKEN: ${{ github.token }}
         run: |
+          ok=0
           for i in {1..12}; do
-            curl -fsSL "${PAGE%/}/images.json?version=$GITHUB_RUN_ID" -o online.json && cmp public/images.json online.json && exit 0
+            if curl -fsSL "${PAGE%/}/images.json?version=$GITHUB_RUN_ID" -o online.json && cmp public/images.json online.json; then
+              ok=1
+              break
+            fi
             sleep 12
           done
-          exit 1
+          [ "$ok" -eq 1 ] || exit 1
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?name=github-pages" \
+            --jq '.artifacts[] | select(.expired==false) | .id' |
+          while read -r aid; do
+            [ -n "$aid" ] && gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/$aid" || true
+          done
   recovery:
     needs: [check, charts]
     if: ${{ !cancelled() && needs.charts.outputs.retry == 'true' }}

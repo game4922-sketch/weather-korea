@@ -234,7 +234,7 @@ $('slot').onchange=e=>{if(mode>=4){return showFrame(+e.target.value)}show(+e.tar
 $('all').onclick=()=>{zoom(1);show(-1)}
 $('sheet').onerror=()=>$('error').textContent='이미지 수신 실패 · 새로고침해 주세요.'
 async function start(){
- list=await (await fetch('images.json',{cache:'no-store'})).json()
+ list=await (await fetch('images.json',{cache:'no-cache'})).json()
  maps.forEach(b=>b.disabled=!list.some(q=>q.kind===Number(b.dataset.map)))
  if(!$('finder').hidden)return
  const first=maps.find(b=>!b.disabled&&b.dataset.map==='5'&&location.hash==='#east')||maps.find(b=>!b.disabled)

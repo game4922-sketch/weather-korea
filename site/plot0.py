@@ -194,4 +194,6 @@ a.plot(x,dew,color=green,lw=1.4);a.plot(x,wet,color='#8848ab',lw=1.35,ls='--')
 txt(680,1508,'Time ( KST )',15,'black','center',family='Liberation Serif',weight='bold')
 txt(88,1507,'가로축  일·시   |   2003 = 20일 03시',10)
 txt(1272,1507,'ECCC  /  MSC Datamart',10,'black','right')
-fig.savefig(sys.argv[3],dpi=180)
+import io
+buf=io.BytesIO();fig.savefig(buf,format='png',dpi=180);plt.close(fig);buf.seek(0)
+Image.open(buf).convert('RGB').quantize(256,method=Image.Quantize.FASTOCTREE,dither=Image.Dither.NONE).save(sys.argv[3],format='PNG',optimize=True)

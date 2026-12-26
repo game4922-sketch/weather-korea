@@ -86,4 +86,6 @@ for j in range(28):
   xx,yy=proj(133.8,l);a.text(746,yy,str(l)+'N',fontsize=6,ha='right',color='#737373')
 say(10,2550,'Source: ECCC MSC Datamart  ·  Natural Earth     |     DDHH - DDHH (KST)     |     Snow as water equivalent',9,align='left')
 say(1326,2550,'GDPS  +006 – +087 h',9,align='right')
-fig.savefig(sys.argv[3],dpi=225)
+from PIL import Image
+buf=io.BytesIO();fig.savefig(buf,format='png',dpi=225);plt.close(fig);buf.seek(0)
+Image.open(buf).convert('RGB').quantize(256,method=Image.Quantize.FASTOCTREE,dither=Image.Dither.NONE).save(sys.argv[3],format='PNG',optimize=True)

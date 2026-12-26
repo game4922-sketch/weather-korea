@@ -97,7 +97,7 @@ for h in map(int,sys.argv[3:]):
  for i,level in enumerate([700,500,300,1000,925,850]):
   sheet.paste(panel(level,h),(1050*(i%3),1155*(i//3)))
  temp=out/f'wt{h}.tmp'
- sheet.quantize(256,method=Image.Quantize.FASTOCTREE).save(temp,format='PNG',compress_level=6)
+ sheet.quantize(256,method=Image.Quantize.FASTOCTREE,dither=Image.Dither.NONE).save(temp,format='PNG',optimize=True)
  temp.replace(out/f'wt{h}.png')
  print('WT',h,flush=True)
 

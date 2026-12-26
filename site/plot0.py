@@ -83,15 +83,10 @@ def smooth(z):
  return np.ma.masked_where(yy[:,None]>surface,PchipInterpolator(P,PchipInterpolator(x,z,axis=1)(xx),axis=0)(yy))
 
 gg=smooth(gap)
-five_bands=sys.argv[2]>='2026122612'
-if five_bands:
- a.contourf(xx,yy,gg,[-100,1,2,3,4],colors=['#3ec048','#76d677','#aee8ac','#dcf6da'],antialiased=False)
+a.contourf(xx,yy,gg,[-100,1,2,3,4],colors=['#3ec048','#76d677','#aee8ac','#dcf6da'],antialiased=False)
 hatch=a.contourf(xx,yy,gg,[-1,2,4],colors='none',hatches=['++++','---'])
-hatch.set_edgecolor('#1fa826' if five_bands else '#45a941');hatch.set_linewidth(0)
-if five_bands:
- c=a.contour(xx,yy,gg,[1,2,3,4,8],colors=['#007016','#008c18','#2ca334','#00a600','#4db84b'],linewidths=[.85,1.15,.65,1.65,.75])
-else:
- c=a.contour(xx,yy,gg,[2,4,8],colors=['#008400','#1b9b23','#55bb49'],linewidths=[1.15,1,.65])
+hatch.set_edgecolor('#1fa826');hatch.set_linewidth(0)
+c=a.contour(xx,yy,gg,[1,2,3,4,8],colors=['#007016','#008c18','#2ca334','#00a600','#4db84b'],linewidths=[.85,1.15,.65,1.65,.75])
 a.clabel(c,fmt='%d',fontsize=8)
 ct=a.contour(xx,yy,smooth(T),np.arange(-68,36,2),colors='#da2525',linewidths=.76,linestyles='solid')
 a.clabel(ct,ct.levels[::2],fmt='%d',fontsize=9,inline_spacing=2)
@@ -111,7 +106,7 @@ legend(4,[('적설 깊이  (cm)','#cb6400',185)])
 legend(5,[('10m 풍속  (m/s)',blue,185),('돌풍  (m/s)',green,150),('바람깃  (kt)','black',120)])
 legend(6,[('기온  (°C)',blue,185),('이슬점  (°C)',green,150),('습구온도  (°C)','#8848ab',130)])
 txt(29,433,'기압 (hPa)     /     기온 (°C)     /     이슬점차 (°C)     /     바람깃 (kt)',11,'black','center',rotation=90)
-txt(1342,433,'습수 4°C 이하 채색 (1·2·3·4°C)   /   8°C 선만   /   2°C 이하 격자' if five_bands else '녹색 격자  2°C 미만     /     가로선  2~4°C',11,green,'center',rotation=90)
+txt(1342,433,'습수 4°C 이하 채색 (1·2·3·4°C)   /   8°C 선만   /   2°C 이하 격자',11,green,'center',rotation=90)
 def twin(i,ylim,c=green):
  a=axs[i];b=a.twinx();a.set_zorder(2);a.patch.set_visible(False)
  b.set_ylim(*ylim);b.yaxis.set_major_locator(MaxNLocator(nbins=4));b.tick_params(axis='y',colors=c)

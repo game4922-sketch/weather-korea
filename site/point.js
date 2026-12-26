@@ -186,7 +186,7 @@ function spline(xs,vs){
  let s=xs[j+1]-xs[j],a=(x-xs[j])/s,b=1-a
  return vs[j]*b*b*(1+2*a)+vs[j+1]*a*a*(3-2*a)+s*a*b*(b*m[j]-a*m[j+1])}
 }
-function fiveGapBands(){return run.value>='2026122612'}
+function fiveGapBands(){return true}
 function gapFill(v){
  return v<=1?'#3ec048':v<=2?'#76d677':v<=3?'#aee8ac':v<=4?'#dcf6da':null
 }

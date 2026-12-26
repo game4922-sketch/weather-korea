@@ -1,4 +1,4 @@
-const key='gdps-originals-v4'
+const key='gdps-originals-v5'
 self.addEventListener('install',e=>e.waitUntil(self.skipWaiting()))
 self.addEventListener('activate',e=>e.waitUntil((async()=>{
  for(const k of await caches.keys())if(k!==key)await caches.delete(k)
@@ -10,7 +10,7 @@ self.addEventListener('fetch',e=>{
  e.respondWith((async()=>{
  const store=await caches.open(key)
  const isNav=req.mode==='navigate'||u.pathname.endsWith('/')||u.pathname.endsWith('/index.html')
- const cacheKey=isNav?new Request(u.origin+u.pathname):req
+ const cacheKey=isNav?u.origin+u.pathname:req
  const immutable=/\/points-\d{10}\//.test(u.pathname)||/\/\d{10}-(east|wt)\d+\.png$/.test(u.pathname)||/\/places\.json$/.test(u.pathname)
  if(immutable){
   const hit=await store.match(cacheKey)
@@ -18,7 +18,7 @@ self.addEventListener('fetch',e=>{
  }
  try{
   const fresh=isNav||/\.(html|js|json)$/.test(u.pathname)||/-(Gyeryong|Korea)-/.test(u.pathname)
-  const res=await fetch(req,fresh?{cache:'no-cache'}:undefined)
+  const res=await fetch(fresh?req.url:req,fresh?{cache:'no-cache',credentials:'same-origin'}:undefined)
   if(res.ok){try{
    await store.put(cacheKey,res.clone())
    if(u.pathname.endsWith('images.json')){
@@ -30,6 +30,8 @@ self.addEventListener('fetch',e=>{
    }
   }catch{}}
   return res
- }catch{return await store.match(cacheKey)||Response.error()}
+ }catch{
+  return (await store.match(cacheKey))||(await fetch(req).catch(()=>Response.error()))
+ }
  })())
 })

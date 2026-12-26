@@ -156,8 +156,8 @@ const WT_LEVELS=[700,500,300,1000,925,850],WT_ORDER=[[-1,'전체 6장'],[3,'1000
 let nextMap,seq=0,frameIndex=0,frames=[],wtIdx=-1
 function applyWt(){
  const single=mode===4&&wtIdx>=0
- document.body.classList.toggle('wt1',single)
- [...$('wtLevels').children].forEach(b=>{const on=+b.dataset.idx===wtIdx;b.classList.toggle('on',on);b.setAttribute('aria-pressed',String(on))})
+ document.body.classList.toggle('wt1',single);
+ Array.from($('wtLevels').children).forEach(b=>{const on=+b.dataset.idx===wtIdx;b.classList.toggle('on',on);b.setAttribute('aria-pressed',String(on))})
  if(mode!==4)return
  $('sheet').style.display=single?'none':'block'
  $('frame').style.display=single?'block':'none'

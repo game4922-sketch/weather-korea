@@ -94,7 +94,7 @@ def smooth(z):
 gg=smooth(gap)
 five_bands=sys.argv[2]>='2026122612'
 if five_bands:
- a.contourf(xx,yy,gg,[-100,1,2,3,4,8],colors=['#58ba68','#94d99b','#c6edc8','#e0f6df','#f2fbef'],antialiased=False)
+ a.contourf(xx,yy,gg,[-100,1,2,3,4],colors=['#58ba68','#94d99b','#c6edc8','#e0f6df'],antialiased=False)
 hatch=a.contourf(xx,yy,gg,[-1,2,4],colors='none',hatches=['++++','---'])
 hatch.set_edgecolor('#45a941');hatch.set_linewidth(0)
 if five_bands:

@@ -188,7 +188,7 @@ function spline(xs,vs){
 }
 function fiveGapBands(){return run.value>='2026122612'}
 function gapFill(v){
- return v<=1?'#58ba68':v<=2?'#94d99b':v<=3?'#c6edc8':v<=4?'#e0f6df':v<=8?'#f2fbef':null
+ return v<=1?'#58ba68':v<=2?'#94d99b':v<=3?'#c6edc8':v<=4?'#e0f6df':null
 }
 function upperChart(up,X,Y,left,right,top,bottom,short){
  const bands=fiveGapBands(),cuts=bands?[1,2,3,4,8]:[2,4,8]

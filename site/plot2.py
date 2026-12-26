@@ -93,11 +93,11 @@ def smooth(z):
 gg=smooth(gap)
 five_bands=sys.argv[2]>='2026122612'
 if five_bands:
- a.contourf(xx,yy,gg,[-100,1,2,3,4],colors=['#58ba68','#94d99b','#c6edc8','#e0f6df'],antialiased=False)
+ a.contourf(xx,yy,gg,[-100,1,2,3,4],colors=['#3ec048','#76d677','#aee8ac','#dcf6da'],antialiased=False)
 hatch=a.contourf(xx,yy,gg,[-1,2,4],colors='none',hatches=['++++','---'])
-hatch.set_edgecolor('#45a941');hatch.set_linewidth(0)
+hatch.set_edgecolor('#1fa826' if five_bands else '#45a941');hatch.set_linewidth(0)
 if five_bands:
- c=a.contour(xx,yy,gg,[1,2,3,4,8],colors=['#00672c','#087632','#199041','#299844','#55bb49'],linewidths=[1,1.1,.8,.9,.65])
+ c=a.contour(xx,yy,gg,[1,2,3,4,8],colors=['#007016','#008c18','#2ca334','#00a600','#4db84b'],linewidths=[.85,1.15,.65,1.65,.75])
 else:
  c=a.contour(xx,yy,gg,[2,4,8],colors=['#008400','#1b9b23','#55bb49'],linewidths=[1.15,1,.65])
 a.clabel(c,fmt='%d',fontsize=8)
@@ -109,7 +109,7 @@ def side(i,left,right='',lc='black',rc='#aa2727'):
  for px,s,col in [(11,left,lc),(27,right,rc)]:
   fig.text(px/1066,yc,s,color=col,rotation=90,ha='center',va='center',fontsize=10 if i else 9)
 if five_bands:
- side(0,'Pressure(hPa:B), Temp(C:R), Wind(kts), T-Td (G)','T-Td 1 / 2 / 3 / 4 / 8°C   |   Dark green ≤ 2°C',rc='#087632')
+ side(0,'Pressure(hPa:B), Temp(C:R), Wind(kts), T-Td (G)','T-Td ≤ 4: Shade (1–4°C),  4: Bold,  8: Line',rc='#008c18')
 else:
  side(0,'Pressure(hPa:B), Temp(C:R), Wind(kts), T-Td < 4(C:G)','T-Td < 2: Grid,  2-4: Stripe,  4-8: Line',rc='black')
 def second(i):

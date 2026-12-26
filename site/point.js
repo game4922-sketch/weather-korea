@@ -188,7 +188,7 @@ function spline(xs,vs){
 }
 function fiveGapBands(){return run.value>='2026122612'}
 function gapFill(v){
- return v<=1?'#58ba68':v<=2?'#94d99b':v<=3?'#c6edc8':v<=4?'#e0f6df':null
+ return v<=1?'#3ec048':v<=2?'#76d677':v<=3?'#aee8ac':v<=4?'#dcf6da':null
 }
 function upperChart(up,X,Y,left,right,top,bottom,short){
  const bands=fiveGapBands(),cuts=bands?[1,2,3,4,8]:[2,4,8]
@@ -210,16 +210,18 @@ function upperChart(up,X,Y,left,right,top,bottom,short){
  if(shade)rect(x-dx,y-dy,dx+.3,dy+.3,shade)
  }
  if(m===2&&(bands?v<=4:v<4)){
- if(j%2===0)line([[x-dx,y],[x,y]],'#39a53c',.7)
- if((bands?v<=2:v<2)&&i%2===0)line([[x,y-dy],[x,y]],'#39a53c',.7)}
+ const hc=bands?'#1fa826':'#39a53c'
+ if(j%2===0)line([[x-dx,y],[x,y]],hc,.7)
+ if((bands?v<=2:v<2)&&i%2===0)line([[x,y-dy],[x,y]],hc,.7)}
  if(min===max)continue
  for(let k of m===2?cuts:[2*Math.ceil(min/2),2*Math.ceil(min/2)+2]){
  if(k<min||k>max)continue
  let pos=[[x-dx,y-dy],[x,y-dy],[x,y],[x-dx,y]],pts=[]
  for(let a=0;a<4;a++){let b=(a+1)%4;if((z[a]<k)===(z[b]<k))continue
  let w=(k-z[a])/(z[b]-z[a]);pts.push(pos[a].map((v,l)=>v+w*(pos[b][l]-v)))}
- let col=m===1?'#dd2424':k===8?'#5cbe47':'#068723'
- for(let a=1;a<pts.length;a+=2)line([pts[a-1],pts[a]],col,m===1?1:k===8?.85:1.5)
+ let col=m===1?'#dd2424':bands?({1:'#007016',2:'#008c18',3:'#2ca334',4:'#00a600',8:'#4db84b'}[k]):k===8?'#5cbe47':'#068723'
+ let lw=m===1?1:bands?({1:1.0,2:1.3,3:.75,4:2.0,8:.85}[k]):k===8?.85:1.5
+ for(let a=1;a<pts.length;a+=2)line([pts[a-1],pts[a]],col,lw)
  if(pts.length&&i%Math.round(nx/4)===Math.round(nx*.09)&&(m===2&&bands||k%4===0)&&y>top+12&&y<bottom-10&&!labels.some(a=>Math.abs(a[0]-x)<30&&Math.abs(a[1]-y)<16))labels.push([x,y,k,col])
  }}
  last=now
@@ -261,7 +263,7 @@ function meteogram(step,end,W){
  if(short&&i){font(L,t-16,l,15,i===4?'#cb6400':ocean,'left',true);font(L+Math.max(230,l.length*13),t-16,r,15,grass,'left',true);return}
  font(short?28:12,cy,l,short?14:12,black,'center',false,false,d-t+10,-Math.PI/2)
  font(short?1340:27,cy,r,short?14:11,rc,'center',false,false,d-t+10,-Math.PI/2)}
- if(fiveGapBands())title(0,'Pressure(hPa:B), Temp(C:R), Wind(kts), T-Td (G)','T-Td 1 / 2 / 3 / 4 / 8°C   |   Dark green ≤ 2°C',grass)
+ if(fiveGapBands())title(0,'Pressure(hPa:B), Temp(C:R), Wind(kts), T-Td (G)','T-Td ≤ 4: Shade (1–4°C),  4: Bold,  8: Line',grass)
  else title(0,'Pressure(hPa:B), Temp(C:R), Wind(kts), T-Td < 4(C:G)','T-Td < 2: Grid,  2–4: Stripe,  4–8: Line',short?grass:black)
  const arr=k=>hs.map(h=>at(h,k)),temp=arr('AirTemp_AGL-2m').map(v=>v-273.15),dew=arr('DewPoint_AGL-2m').map(v=>v-273.15),msl=arr('Pressure_MSL').map(v=>v/100),gust=arr('WindGust_AGL-10m')
  let rain=arr('Precip-Accum'+step+'h_Sfc'),snow=arr('Snow-Accum'+step+'h_Sfc'),tot=0,total=rain.map((v,i)=>i?tot+=v:0)

@@ -244,7 +244,7 @@ function upperChart(up,X,Y,left,right,top,bottom,short){
    if(!added){let [x,y,col]=pts[Math.floor(pts.length/2)];labels.push([x,y,k,col])}
   }
  }
- for(let [x,y,v,col] of labels){rect(x-9,y-6,18,12,'#ffffffeb');font(x,y,v,12,col,'center',m===2)}
+ for(let [x,y,v,col] of labels){if(m!==2)rect(x-10,y-6,20,12,'#ffffffd9');font(x,y,v,12,col,'center')}
  }
  for(let i=0;i<nx;i++)if(pressure[i]<1000)rect(left+i*dx,Y(pressure[i]),dx+.5,bottom-Y(pressure[i]),'#999')
  rows.forEach((a,i)=>a.forEach(([p,t,d,u,v])=>{if([250,300,400,500,600,700,800,850,925,950,1000].includes(p)&&(short||p!==250))flag(X(up[i]),Y(p),u,v,short?28:22)}))

@@ -92,16 +92,13 @@ def smooth(z):
  return np.ma.masked_where(yy[:,None]>surface,PchipInterpolator(P,PchipInterpolator(x,z,axis=1)(xx),axis=0)(yy))
 
 gg=smooth(gap)
-from matplotlib import patheffects as pe
 a.contourf(xx,yy,gg,[-100,1,2,3,4],colors=['#3ec048','#76d677','#aee8ac','#dcf6da'],antialiased=False)
 hatch=a.contourf(xx,yy,gg,[-1,2,4],colors='none',hatches=['++++','---'])
 hatch.set_edgecolor('#1fa826');hatch.set_linewidth(0)
 lvs=[1,2,3,4,8];lcols=['#006012','#007c15','#24962c','#009600','#44ad42']
 c=a.contour(xx,yy,gg,lvs,colors=lcols,linewidths=[.85,1.15,.65,1.65,.75])
-stroke=[pe.withStroke(linewidth=2.3,foreground='white')]
 placed=[]
-for t in a.clabel(c,fmt='%d',fontsize=8.5,inline=True,inline_spacing=1):
- t.set_fontweight('bold');t.set_path_effects(stroke)
+for t in a.clabel(c,fmt='%d',fontsize=8,inline=True,inline_spacing=1):
  placed.append((t.get_text().strip(),)+tuple(t.get_position()))
 xspan=xx[-1]-xx[0];yspan=750.0
 for lv,col,segs in zip(lvs,lcols,c.allsegs):
@@ -118,7 +115,7 @@ for lv,col,segs in zip(lvs,lcols,c.allsegs):
   if pt is None and lv in (1,2) and not any(k==key for k,_,_ in placed):
    px,py=float(seg[len(seg)//2][0]),float(seg[len(seg)//2][1]);pt=(px,py)
   if pt is not None:
-   a.text(pt[0],pt[1],key,color=col,fontsize=8.5,fontweight='bold',ha='center',va='center',zorder=7,path_effects=stroke)
+   a.text(pt[0],pt[1],key,color=col,fontsize=8,ha='center',va='center',zorder=7)
    placed.append((key,pt[0],pt[1]))
    if sum(1 for k,_,_ in placed if k==key)>=(4 if lv in (1,2) else 3):break
 ct=a.contour(xx,yy,smooth(T),np.arange(-68,36,2),colors='#da2525',linewidths=.76,linestyles='solid')

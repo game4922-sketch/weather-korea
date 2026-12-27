@@ -251,9 +251,9 @@ function upperChart(up,X,Y,left,right,top,bottom,short){
  c.restore()
 }
 function meteogram(step,end,W){
- const short=step===1,L=[88,68,80][kind],R=[1272,860,872][kind],B=short?[[173,695],[730,829],[866,965],[1002,1077],[1114,1189],[1226,1327],[1364,1470]]:[[152,659],[675,774],[789,888],[904,1003],[1019,1118],[1134,1233]]
+ const short=step===1,L=[88,68,80][kind],R=[1272,860,W-L][kind],B=short?[[173,695],[730,829],[866,965],[1002,1077],[1114,1189],[1226,1327],[1364,1470]]:[[152,659],[675,774],[789,888],[904,1003],[1019,1118],[1134,1233]]
  let hs=Array.from({length:end/step+1},(_,i)=>i*step),up=hs.filter(h=>h%3===0),X=h=>L+(R-L)*h/end,Y=p=>B[0][0]+(p-250)*(B[0][1]-B[0][0])/750
- let a=short?65:step===3?55:88,b=short?1295:step===3?869:1063,y=short?47:34
+ let a=short?65:step===3?55:L,b=short?1295:step===3?869:R,y=short?47:34
  font(W/2,short?24:15,'FORECAST METEOGRAM',short?34:30,black,'center',true,true)
  rect(a,y,b-a,short?88:81,'#ffffe6');box(a,y,b-a,short?88:81,black,1.6)
  let baseline=short?66:51

@@ -1,6 +1,6 @@
 <!DOCTYPE html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ECCC GDPS(캐나다 기상모델)</title><meta name="theme-color" content="#102e47"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon192.png"><link rel="apple-touch-icon" href="icon192.png">
 <style>
-*{box-sizing:border-box}body{margin:0;background:#e9eef2;color:#183449;font:14px/1.45 system-ui,'Malgun Gothic',sans-serif}header{background:#102e47;color:white}header div,main{max-width:1140px;margin:auto}header div,nav,.line,.tools{display:flex;align-items:center;gap:8px}header div{padding:13px 15px;font-size:19px;font-weight:bold}header b{color:#63e3d1;font-size:14px}small{font-size:12px;font-weight:400;margin-left:auto}button,a,select{font:inherit;color:inherit;background:white;padding:8px 12px;border:1px solid #cedbe4;border-radius:6px;text-decoration:none;cursor:pointer;min-height:38px;font-weight:600}button:hover,a:hover{color:#006c78;border-color:#118488}nav{padding:12px 0;gap:4px}nav button{flex:1;white-space:nowrap}button.on{background:#066c77;color:white;border-color:#066c77}section{background:white;border:1px solid #cedbe4;border-radius:10px 10px 0 0;padding:12px}.line,.tools{flex-wrap:wrap}.tools{padding-top:10px;gap:5px}label{display:flex;align-items:center;gap:6px;font-size:13px}#period{font-size:13px;font-weight:600;color:#315a70;margin-right:auto}.line a{color:#006f75;margin-left:auto}#box{overflow:auto;background:#d6e0e6;text-align:center;max-height:calc(100dvh - 92px);overscroll-behavior:auto;position:relative;scrollbar-width:thin}#sheet{display:block;width:100%;margin:auto;cursor:zoom-in}#frame{display:none;position:relative;overflow:hidden;margin:auto;width:100%}#cut{display:block;position:absolute}#legend{width:100%;display:none}footer{padding:12px;color:#526b7b;font-size:12px}footer a{padding:0;border:none;background:none;text-decoration:underline}#error{color:#aa3300}body.big header,body.big nav,body.big .line,body.big footer{display:none}body.big main{max-width:none}body.big #box{max-height:calc(100dvh - 76px)}body.big .tools{padding:0}button:disabled{opacity:.4}#panel[hidden],#point[hidden]{display:none}#panel{display:flex;gap:4px}#panel button{padding:5px 9px}
+*{box-sizing:border-box}body{margin:0;background:#e9eef2;color:#183449;font:14px/1.45 system-ui,'Malgun Gothic',sans-serif}header{background:#102e47;color:white}header div,main{max-width:1140px;margin:auto}header div,nav,.line,.tools{display:flex;align-items:center;gap:8px}header div{padding:13px 15px;font-size:19px;font-weight:bold}header b{color:#63e3d1;font-size:14px}small{font-size:12px;font-weight:400;margin-left:auto}button,a,select{font:inherit;color:inherit;background:white;padding:8px 12px;border:1px solid #cedbe4;border-radius:6px;text-decoration:none;cursor:pointer;min-height:38px;font-weight:600}button:hover,a:hover{color:#006c78;border-color:#118488}nav{padding:12px 0;gap:4px}nav button{flex:1;white-space:nowrap}button.on{background:#066c77;color:white;border-color:#066c77}section{background:white;border:1px solid #cedbe4;border-radius:10px 10px 0 0;padding:12px}.line,.tools{flex-wrap:wrap}.tools{padding-top:10px;gap:5px}label{display:flex;align-items:center;gap:6px;font-size:13px}#period{font-size:13px;font-weight:600;color:#315a70;margin-right:auto}.line a{color:#006f75;margin-left:auto}#box{overflow:auto;background:#d6e0e6;text-align:center;max-height:calc(100dvh - 92px);overscroll-behavior:auto;position:relative;scrollbar-width:thin}#sheet{display:block;width:100%;margin:auto;cursor:zoom-in}#frame{display:none;position:relative;overflow:hidden;margin:auto;width:100%}#cut{display:block;width:100%;height:auto;cursor:zoom-in}#legend{width:100%;display:none}footer{padding:12px;color:#526b7b;font-size:12px}footer a{padding:0;border:none;background:none;text-decoration:underline}#error{color:#aa3300}body.big header,body.big nav,body.big .line,body.big footer{display:none}body.big main{max-width:none}body.big #box{max-height:calc(100dvh - 76px)}body.big .tools{padding:0}button:disabled{opacity:.4}#panel[hidden],#point[hidden]{display:none}#panel{display:flex;gap:4px}#panel button{padding:5px 9px}
 @media(max-width:700px){nav{padding:6px 3px;gap:3px}nav button{font-size:12px;padding:6px 2px}select,button,a{font-size:12px;padding:6px}section{padding:7px}header div{padding:10px;font-size:16px}small{font-size:10px}.tools{padding-top:6px}#period{flex-basis:100%;font-size:12px}.line{gap:4px}label{font-size:11px;gap:2px}#box{max-height:80dvh}.line a{margin:0 0 0 auto}#panel{width:100%}#slot{flex:1}body.big #box{max-height:calc(100dvh - 145px)}}
 
 body.wt #box{background:white;max-height:none}
@@ -146,11 +146,8 @@ function show(j){
  mapBar.set(slot);$('slot').value=slot;$('all').classList.toggle('on',!one)
  let a=(mode===3?3:0)+(one?slot*3:0)
  $('period').textContent=kst(a)+' – '+kst(a+(one?3:hours[mode]))+' KST'
- if(one){
-  let x=6+(slot%4)*336-2,y=214+Math.floor(slot/4)*335-2
-  Object.assign($('frame').style,{aspectRatio:'324/313'})
-  Object.assign($('cut').style,{width:1340/324*100+'%',left:-x/324*100+'%',top:-y/313*100+'%'})
- }
+ if(one)$('cut').alt='3시간강수 '+$('period').textContent
+ prepareMap()
 }
 const WT_LEVELS=[700,500,300,1000,925,850],WT_ORDER=[[-1,'전체 6장'],[3,'1000 hPa'],[4,'925 hPa'],[5,'850 hPa'],[0,'700 hPa'],[1,'500 hPa'],[2,'300 hPa']]
 let nextMap,seq=0,frameIndex=0,frames=[],wtIdx=-1
@@ -162,8 +159,6 @@ function applyWt(){
  $('sheet').style.display=single?'none':'block'
  $('frame').style.display=single?'block':'none'
  if(single){
-  Object.assign($('frame').style,{aspectRatio:'1050/1155'})
-  Object.assign($('cut').style,{width:'300%',left:-(wtIdx%3)*100+'%',top:-Math.floor(wtIdx/3)*100+'%'})
   $('cut').alt='WINTEM '+WT_LEVELS[wtIdx]+' hPa '+$('period').textContent
   $('desc').textContent='WINTEM '+WT_LEVELS[wtIdx]+' hPa 단독 보기 ｜ 지도를 눌러 확대 ｜ 등고선(청색) · 등온선 1℃(적색 점선) · 황색 습수 0~4℃'
  }else{
@@ -172,11 +167,12 @@ function applyWt(){
 }
 $('wtLevels').replaceChildren(...WT_ORDER.map(([idx,label])=>{
  const b=document.createElement('button');b.type='button';b.dataset.idx=idx;b.textContent=label
- b.onclick=()=>{if(wtIdx===idx)return;wtIdx=idx;zoom(1);applyWt()}
+ b.onclick=()=>{if(wtIdx===idx)return;wtIdx=idx;zoom(1);applyWt();prepareMap()}
  return b
 }))
 async function showFrame(i){
  const id=++seq
+ clearMapDownload();mapSource=null
  frameIndex=(i+frames.length)%frames.length
  const row=frames[frameIndex],img=new Image()
  mapBar.set(frameIndex);$('slot').value=frameIndex;$('error').textContent='불러오는 중…'
@@ -188,7 +184,7 @@ async function showFrame(i){
  }
  if(id!==seq)return
  rec=row
- $('sheet').src=$('cut').src=$('save').href=row.file;$('save').download=row.file
+ $('sheet').src=row.file;mapSource=img
  $('sheet').style.visibility=$('frame').style.visibility='visible'
  if(mode===5){
 
@@ -201,6 +197,7 @@ async function showFrame(i){
  applyWt()
  }
  $('error').textContent=''
+ prepareMap()
 }
 function render(){
  const prev=frames[frameIndex]?.kind===mode?frames[frameIndex].h:0
@@ -227,8 +224,8 @@ function render(){
  rec=list.find(q=>q.kind===mode&&q.run===$('run').value&&(mode===3||q.city===$('city').value))
  if(!rec)return
  $('sheet').alt='3시간강수'+' '+(rec.city||'한반도')+' '+rec.run+' UTC'
- $('error').textContent='';$('sheet').src=$('cut').src=$('save').href=rec.file
- $('save').download=rec.file.split('/').pop()
+ $('error').textContent='';$('sheet').src=rec.file
+ mapSource=$('sheet')
  $('updated').textContent=rec.updated?'갱신 '+rec.updated+' KST':'보관 자료'
  $('slot').replaceChildren(new Option('전체 구간','-1'),...Array.from({length:28},(_,i)=>new Option(kst(3+i*3)+' – '+kst(6+i*3).slice(-5),i)))
  $('desc').textContent=['지상 1시간 · 상층 3시간 간격','3시간 간격 · 29개 시점','6시간 간격 · 41개 시점','3시간 누적강수량(mm) · 가로줄 눈 · 교차선 혼합 · 사선 어는 비·얼음싸라기 · 눈은 수분환산량'][mode]
@@ -266,12 +263,50 @@ $('frame').onclick=e=>{
  zoom(scale>1?1:2.2)
  if(scale>1)$('box').scrollTo(x*scale-$('box').clientWidth/2,y*scale-$('box').clientHeight/2)
 }
-$('save').onclick=e=>{
- if(mode!==4||wtIdx<0||!rec||!$('cut').naturalWidth)return
- e.preventDefault()
- const cv=document.createElement('canvas');cv.width=1050;cv.height=1155
- cv.getContext('2d').drawImage($('cut'),(wtIdx%3)*1050,Math.floor(wtIdx/3)*1155,1050,1155,0,0,1050,1155)
- const a=document.createElement('a');a.download=rec.file.replace(/\.png$/,'-'+WT_LEVELS[wtIdx]+'hPa.png');a.href=cv.toDataURL('image/png');a.click()
+// Use the same cropped PNG for the visible image, long press and download.
+let mapSource=null,mapUrl='',mapRevision=0
+function clearMapDownload(){
+ mapRevision++
+ $('save').removeAttribute('href')
+ $('cut').removeAttribute('src')
+ if(mapUrl)URL.revokeObjectURL(mapUrl)
+ mapUrl=''
+}
+function panelRect(kind,index,w,h){
+ if(kind===4){
+  const x=index%3,y=Math.floor(index/3)
+  return [x*w/3,y*h/2,w/3,h/2].map(Math.round)
+ }
+ // Include the printed interval above each 3-hour panel.
+ return [(4+index%4*336)*w/1340,(192+Math.floor(index/4)*335)*h/2560,324*w/1340,333*h/2560].map(Math.round)
+}
+async function prepareMap(){
+ clearMapDownload()
+ const source=mapSource,rev=mapRevision,kind=mode
+ if(!source||!rec)return
+ const save=$('save'),index=kind===3?slot:kind===4?wtIdx:-1
+ const file=rec.file.split('/').pop()
+ $('error').textContent=''
+ if(index<0){save.download=file;save.href=rec.file;return}
+ const suffix=kind===4?WT_LEVELS[index]+'hPa':'F'+(3+index*3)+'-F'+(6+index*3)
+ $('frame').style.aspectRatio=kind===4?'1050/1155':'324/333'
+ try{
+  if(!source.complete||!source.naturalWidth)await source.decode()
+  if(rev!==mapRevision)return
+  const [x,y,w,h]=panelRect(kind,index,source.naturalWidth,source.naturalHeight)
+  const cv=document.createElement('canvas')
+  cv.width=w;cv.height=h
+  cv.getContext('2d').drawImage(source,x,y,w,h,0,0,w,h)
+  const blob=await new Promise(resolve=>cv.toBlob(resolve,'image/png'))
+  if(rev!==mapRevision)return
+  if(!blob)throw Error()
+  mapUrl=URL.createObjectURL(blob)
+  $('cut').src=mapUrl
+  save.download=file.replace(/\.png$/i,'-'+suffix+'.png')
+  save.href=mapUrl
+ }catch{
+  if(rev===mapRevision)$('error').textContent='개별 이미지 생성 실패 · 구간이나 고도를 다시 선택해 주세요.'
+ }
 }
 $('full').onclick=()=>{$('full').textContent=document.body.classList.toggle('big')?'돌아가기':'크게 보기';window.scrollTo(0,0)}
 $('slot').onchange=e=>{if(mode>=4){return showFrame(+e.target.value)}show(+e.target.value)}
